@@ -11,6 +11,7 @@
 import { createInterface } from "node:readline";
 
 import { ForgeAcpAgent } from "./agent.js";
+import { makeTokenSource } from "./auth.js";
 import { runPrintCatalog } from "./catalog.js";
 import { NdjsonDecoder } from "./jsonrpc.js";
 
@@ -25,7 +26,15 @@ if (process.argv[2] === "--print-catalog") {
   process.exit(exitCode);
 }
 
-const agent = new ForgeAcpAgent({ baseUrl, getToken: token, getTenantId: tenantId }, (line) => {
+// spec WP3 SS5.5: credentials come from the desktop's token broker when it is
+// configured; FORGE_TOKEN/FORGE_TENANT_ID remain the dev/test fallback.
+const tokenSource = makeTokenSource({
+  brokerEndpoint: process.env.FORGE_TOKEN_BROKER,
+  staticToken: process.env.FORGE_TOKEN,
+  staticTenantId: process.env.FORGE_TENANT_ID,
+});
+
+const agent = new ForgeAcpAgent({ baseUrl, tokenSource }, (line) => {
   process.stdout.write(line);
 });
 

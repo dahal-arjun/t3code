@@ -27,8 +27,10 @@ export class ForgeApiError extends Error {
 
 export interface ForgeClientOptions {
   baseUrl: string;
-  getToken: () => string | undefined;
-  getTenantId?: () => string | undefined;
+  getToken: () => string | undefined | Promise<string | undefined>;
+  getTenantId?: () => string | undefined | Promise<string | undefined>;
+  /** After a 401, force a refresh of the stale token (broker path), then retry once. */
+  invalidateToken?: (staleAccessToken: string) => Promise<unknown>;
   fetchImpl?: typeof fetch;
 }
 
@@ -46,16 +48,34 @@ export class ForgeClient {
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
-  private headers(extra: Record<string, string> = {}): Record<string, string> {
-    const token = this.options.getToken();
+  private async headers(extra: Record<string, string> = {}): Promise<Record<string, string>> {
+    const token = await this.options.getToken();
     if (!token) throw new ForgeApiError(401, undefined, "No Forge token configured");
     const headers: Record<string, string> = {
       Authorization: `Bearer ${token}`,
       ...extra,
     };
-    const tenantId = this.options.getTenantId?.();
+    const tenantId = await this.options.getTenantId?.();
     if (tenantId) headers["X-Tenant-Id"] = tenantId;
     return headers;
+  }
+
+  // spec WP3 SS5.5: a 401 means the cached token is stale — hand it to the
+  // token source for a refresh, then retry the request exactly once.
+  private async withAuthRetry<T>(call: () => Promise<T>): Promise<T> {
+    try {
+      return await call();
+    } catch (error) {
+      const invalidate = this.options.invalidateToken;
+      if (!(error instanceof ForgeApiError) || error.status !== 401 || invalidate === undefined) {
+        throw error;
+      }
+      const stale = await this.options.getToken();
+      if (typeof stale === "string" && stale.length > 0) {
+        await invalidate(stale);
+      }
+      return await call();
+    }
   }
 
   private async readProblem(response: Response): Promise<ForgeApiError> {
@@ -73,32 +93,38 @@ export class ForgeClient {
     );
   }
 
-  async bootstrap(signal?: AbortSignal): Promise<AgentBootstrapResponse> {
-    const response = await this.fetchImpl(`${this.options.baseUrl}/agent/bootstrap`, {
-      headers: this.headers(),
-      signal,
+  bootstrap(signal?: AbortSignal): Promise<AgentBootstrapResponse> {
+    return this.withAuthRetry(async () => {
+      const response = await this.fetchImpl(`${this.options.baseUrl}/agent/bootstrap`, {
+        headers: await this.headers(),
+        signal,
+      });
+      if (!response.ok) throw await this.readProblem(response);
+      return (await response.json()) as AgentBootstrapResponse;
     });
-    if (!response.ok) throw await this.readProblem(response);
-    return (await response.json()) as AgentBootstrapResponse;
   }
 
-  async models(signal?: AbortSignal): Promise<AgentCatalogResponse> {
-    const response = await this.fetchImpl(`${this.options.baseUrl}/agent/models`, {
-      headers: this.headers(),
-      signal,
+  models(signal?: AbortSignal): Promise<AgentCatalogResponse> {
+    return this.withAuthRetry(async () => {
+      const response = await this.fetchImpl(`${this.options.baseUrl}/agent/models`, {
+        headers: await this.headers(),
+        signal,
+      });
+      if (!response.ok) throw await this.readProblem(response);
+      return (await response.json()) as AgentCatalogResponse;
     });
-    if (!response.ok) throw await this.readProblem(response);
-    return (await response.json()) as AgentCatalogResponse;
   }
 
-  async cancelRequest(requestId: string): Promise<void> {
-    const response = await this.fetchImpl(
-      `${this.options.baseUrl}/agent/requests/${requestId}/cancel`,
-      { method: "POST", headers: this.headers() },
-    );
-    if (!response.ok && response.status !== 404) {
-      throw await this.readProblem(response);
-    }
+  cancelRequest(requestId: string): Promise<void> {
+    return this.withAuthRetry(async () => {
+      const response = await this.fetchImpl(
+        `${this.options.baseUrl}/agent/requests/${requestId}/cancel`,
+        { method: "POST", headers: await this.headers() },
+      );
+      if (!response.ok && response.status !== 404) {
+        throw await this.readProblem(response);
+      }
+    });
   }
 
   /**
@@ -112,10 +138,10 @@ export class ForgeClient {
   ): InferenceStream {
     const controller = new AbortController();
     const idempotencyKey = crypto.randomUUID();
-    const eventsPromise = (async (): Promise<StreamEvent[]> => {
+    const eventsPromise = this.withAuthRetry(async (): Promise<StreamEvent[]> => {
       const response = await this.fetchImpl(`${this.options.baseUrl}/agent/inference`, {
         method: "POST",
-        headers: this.headers({
+        headers: await this.headers({
           "Content-Type": "application/json",
           Accept: "text/event-stream",
           "Idempotency-Key": idempotencyKey,
@@ -147,7 +173,7 @@ export class ForgeClient {
       }
       parser.pushLine(""); // flush a trailing event without a final blank line
       return collected;
-    })();
+    });
 
     return { events: eventsPromise, abort: () => controller.abort() };
   }

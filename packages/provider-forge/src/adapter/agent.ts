@@ -11,6 +11,7 @@ import {
   type JsonRpcMessage,
   type JsonRpcRequest,
 } from "./jsonrpc.js";
+import { makeTokenSource, type TokenSource } from "./auth.js";
 import type { AgentBootstrapResponse, AgentCatalogResponse } from "./contracts.js";
 import { ForgeApiError, ForgeClient } from "./forge.js";
 import { uuidV5 } from "./ids.js";
@@ -19,8 +20,10 @@ import { cancelActiveTurn, runTurn, type AcpClient, type Session } from "./sessi
 
 export interface AgentConfig {
   baseUrl: string;
-  getToken: () => string | undefined;
-  getTenantId: () => string | undefined;
+  /** Broker-first credential source (spec WP3 SS5.5); statics below are the dev fallback. */
+  tokenSource?: TokenSource;
+  getToken?: () => string | undefined;
+  getTenantId?: () => string | undefined;
 }
 
 interface PendingClientRequest {
@@ -34,19 +37,42 @@ export class ForgeAcpAgent {
   private nextClientRequestId = 1;
   private readonly pendingClientRequests = new Map<JsonRpcId, PendingClientRequest>();
   private readonly sessions = new Map<string, Session>();
+  private readonly tokenSource: TokenSource;
   private initialized = false;
   private clientCapabilities: Json = {};
 
   constructor(
     private readonly config: AgentConfig,
     private readonly write: (line: string) => void,
-  ) {}
+  ) {
+    this.tokenSource =
+      config.tokenSource ??
+      makeTokenSource({
+        staticToken: config.getToken?.(),
+        staticTenantId: config.getTenantId?.(),
+      });
+  }
 
   private get forge(): ForgeClient {
     return new ForgeClient({
       baseUrl: this.config.baseUrl,
-      getToken: this.config.getToken,
-      getTenantId: this.config.getTenantId,
+      getToken: () =>
+        this.tokenSource.get().then(
+          (credentials) => credentials.accessToken,
+          () => undefined,
+        ),
+      getTenantId: () =>
+        this.tokenSource.get().then(
+          (credentials) => credentials.tenantId,
+          () => undefined,
+        ),
+      invalidateToken: async (staleAccessToken) => {
+        try {
+          await this.tokenSource.invalidate(staleAccessToken);
+        } catch {
+          // The refresh failure surfaces on the next get(); keep the original 401.
+        }
+      },
     });
   }
 
@@ -81,7 +107,7 @@ export class ForgeAcpAgent {
           this.handleInitialize(params, id);
           return;
         case "authenticate":
-          this.reply(id, {});
+          await this.handleAuthenticate(params, id);
           return;
         case "session/new":
           await this.handleSessionNew(params, id);
@@ -108,24 +134,44 @@ export class ForgeAcpAgent {
 
   private handleInitialize(_params: Json, id: JsonRpcId): void {
     this.initialized = true;
-    const hasToken = this.config.getToken() !== undefined;
     this.clientCapabilities = {};
     this.reply(id, {
       protocolVersion: 1,
       agentCapabilities: {
         loadSession: false,
       },
-      authMethods: hasToken
-        ? []
-        : [
-            {
-              id: "forge-token",
-              name: "Forge sign-in",
+      authMethods: this.tokenSource.describeAuthMethods().map((method) => ({
+        ...method,
+        ...(method.id === "forge-token"
+          ? {
               description:
                 "Set FORGE_TOKEN (and optionally FORGE_TENANT_ID / FORGE_BASE_URL) in the adapter environment, then reconnect.",
-            },
-          ],
+            }
+          : {}),
+      })),
     });
+  }
+
+  private async handleAuthenticate(params: Json, id: JsonRpcId): Promise<void> {
+    const methodId = typeof params.methodId === "string" ? params.methodId : undefined;
+    if (methodId !== "forge-login") {
+      this.replyError(
+        id,
+        ErrorCodes.authRequired,
+        `Unsupported Forge auth method: ${methodId ?? "(none)"}`,
+      );
+      return;
+    }
+    try {
+      await this.tokenSource.authenticate();
+      this.reply(id, {});
+    } catch (exception) {
+      this.replyError(
+        id,
+        ErrorCodes.authRequired,
+        exception instanceof Error ? exception.message : "Forge sign-in did not complete",
+      );
+    }
   }
 
   private async handleSessionNew(params: Json, id: JsonRpcId): Promise<void> {

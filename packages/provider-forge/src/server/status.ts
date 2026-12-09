@@ -13,6 +13,10 @@ import {
 } from "@t3tools/provider-core/server/snapshotProbe";
 
 import type { ForgeSettings } from "../settings.ts";
+import {
+  AuthRequiredError,
+  makeTokenSource,
+} from "../shared/tokenSource.js";
 import { FORGE_PROVIDER, forgeAdapterMissingMessage, resolveForgeAdapterEntry } from "./runtime.ts";
 
 const FORGE_SUPPORTED_RUNTIME_MODES = [
@@ -88,43 +92,63 @@ function fetchForgeCatalog(
   environment: NodeJS.ProcessEnv,
 ): Effect.Effect<
   { readonly models: ReadonlyArray<ServerProviderModel>; readonly error: string | undefined },
-  never,
+  AuthRequiredError,
   HttpClient.HttpClient
 > {
-  const baseUrl = (environment.FORGE_BASE_URL ?? "http://localhost:5050").replace(/\/$/, "");
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${environment.FORGE_TOKEN ?? environment.FORGE_TOKEN_BROKER ?? ""}`,
-    Accept: "application/json",
-  };
-  const tenantId = environment.FORGE_TENANT_ID;
-  if (tenantId !== undefined && tenantId.trim().length > 0) {
-    headers["X-Tenant-Id"] = tenantId;
-  }
-  const work = Effect.flatMap(HttpClient.HttpClient, (httpClient) =>
-    httpClient.execute(HttpClientRequest.get(`${baseUrl}/agent/models`, { headers })),
-  ).pipe(
-    Effect.flatMap((response) =>
-      collectUint8StreamText({ stream: response.stream, maxBytes: CATALOG_PROBE_MAX_BYTES }).pipe(
-        Effect.map((collected) => ({ status: response.status, text: collected.text }) as const),
+  return Effect.gen(function* () {
+    const baseUrl = (environment.FORGE_BASE_URL ?? "http://localhost:5050").replace(/\/$/, "");
+    // forge: credentials come from the desktop token broker; FORGE_TOKEN remains
+    // the internal bring-up fallback (spec WP3 SS5.5).
+    const tokenSource = makeTokenSource({
+      brokerEndpoint: environment.FORGE_TOKEN_BROKER,
+      staticToken: environment.FORGE_TOKEN,
+      staticTenantId: environment.FORGE_TENANT_ID,
+    });
+    const credentials = yield* Effect.tryPromise({
+      try: () => tokenSource.get().catch(() => undefined),
+      catch: (cause) =>
+        new AuthRequiredError({
+          reason: "signed_out",
+          message: cause instanceof Error ? cause.message : undefined,
+        }),
+    });
+    if (credentials === undefined) {
+      return { models: [], error: "not signed in" };
+    }
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${credentials.accessToken}`,
+      Accept: "application/json",
+    };
+    const tenantId = credentials.tenantId;
+    if (tenantId !== undefined && tenantId.trim().length > 0) {
+      headers["X-Tenant-Id"] = tenantId;
+    }
+    const work = Effect.flatMap(HttpClient.HttpClient, (httpClient) =>
+      httpClient.execute(HttpClientRequest.get(`${baseUrl}/agent/models`, { headers })),
+    ).pipe(
+      Effect.flatMap((response) =>
+        collectUint8StreamText({ stream: response.stream, maxBytes: CATALOG_PROBE_MAX_BYTES }).pipe(
+          Effect.map((collected) => ({ status: response.status, text: collected.text }) as const),
+        ),
       ),
-    ),
-    Effect.timeoutOrElse({
-      duration: CATALOG_PROBE_TIMEOUT,
-      orElse: () =>
-        Effect.succeed({ status: 0, text: "", failed: "catalog request timed out" } as const),
-    }),
-    Effect.orElseSucceed(
-      () => ({ status: 0, text: "", failed: "catalog request failed" }) as const,
-    ),
-    Effect.catchDefect(() =>
-      Effect.succeed({
-        status: 0,
-        text: "",
-        failed: "catalog request failed unexpectedly",
-      } as const),
-    ),
-  );
-  return Effect.map(work, catalogOutcomeToProviderModels);
+      Effect.timeoutOrElse({
+        duration: CATALOG_PROBE_TIMEOUT,
+        orElse: () =>
+          Effect.succeed({ status: 0, text: "", failed: "catalog request timed out" } as const),
+      }),
+      Effect.orElseSucceed(
+        () => ({ status: 0, text: "", failed: "catalog request failed" }) as const,
+      ),
+      Effect.catchDefect(() =>
+        Effect.succeed({
+          status: 0,
+          text: "",
+          failed: "catalog request failed unexpectedly",
+        } as const),
+      ),
+    );
+    return catalogOutcomeToProviderModels(yield* work);
+  });
 }
 
 // The catalog arrives with the first successful probe; model configOptions
@@ -161,7 +185,11 @@ export function checkForgeProviderStatus(
       (environment.FORGE_TOKEN_BROKER ?? environment.FORGE_TOKEN ?? "").trim().length > 0;
     const probe =
       entryExists && hasCredential
-        ? yield* fetchForgeCatalog(environment)
+        ? yield* fetchForgeCatalog(environment).pipe(
+            Effect.catchTags({
+              AuthRequiredError: () => Effect.succeed({ models: [], error: "not signed in" } as const),
+            }),
+          )
         : { models: [], error: undefined };
     const message = !entryExists
       ? forgeAdapterMissingMessage(entry)

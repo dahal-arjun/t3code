@@ -22,7 +22,7 @@ const require = createRequire(import.meta.url);
 export function resolveForgeAdapterEntry(): string {
   const packageJsonPath = require.resolve("@t3tools/provider-forge/package.json");
   const packageDir = packageJsonPath.slice(0, packageJsonPath.length - "/package.json".length);
-  return `${packageDir}/dist-adapter/index.js`;
+  return `${packageDir}/dist-adapter/adapter/index.js`;
 }
 
 export function forgeAdapterMissingMessage(entry: string): string {
