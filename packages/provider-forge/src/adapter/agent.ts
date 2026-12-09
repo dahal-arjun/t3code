@@ -1,0 +1,396 @@
+// ACP agent-side dispatch: initialize, session lifecycle, prompt turns.
+// Also owns the client-side half (fs/*, session/request_permission, terminal/*)
+// that session.ts and tools.ts call into.
+
+import { randomUUID } from "node:crypto";
+
+import {
+  ErrorCodes,
+  encodeMessage,
+  type JsonRpcId,
+  type JsonRpcMessage,
+  type JsonRpcRequest,
+} from "./jsonrpc.js";
+import type { AgentBootstrapResponse, AgentCatalogResponse } from "./contracts.js";
+import { ForgeApiError, ForgeClient } from "./forge.js";
+import { uuidV5 } from "./ids.js";
+import type { ContentBlock } from "./mapping.js";
+import { cancelActiveTurn, runTurn, type AcpClient, type Session } from "./session.js";
+
+export interface AgentConfig {
+  baseUrl: string;
+  getToken: () => string | undefined;
+  getTenantId: () => string | undefined;
+}
+
+interface PendingClientRequest {
+  resolve: (value: unknown) => void;
+  reject: (reason: Error) => void;
+}
+
+type Json = Record<string, unknown>;
+
+export class ForgeAcpAgent {
+  private nextClientRequestId = 1;
+  private readonly pendingClientRequests = new Map<JsonRpcId, PendingClientRequest>();
+  private readonly sessions = new Map<string, Session>();
+  private initialized = false;
+  private clientCapabilities: Json = {};
+
+  constructor(
+    private readonly config: AgentConfig,
+    private readonly write: (line: string) => void,
+  ) {}
+
+  private get forge(): ForgeClient {
+    return new ForgeClient({
+      baseUrl: this.config.baseUrl,
+      getToken: this.config.getToken,
+      getTenantId: this.config.getTenantId,
+    });
+  }
+
+  /** Entry point for every incoming JSON-RPC message from the client. */
+  handleMessage(message: JsonRpcMessage): void {
+    if ("result" in message || "error" in message) {
+      this.resolveClientRequest(message);
+      return;
+    }
+    const request = message as JsonRpcRequest;
+    const hasId = "id" in message && message.id !== undefined;
+    if (!this.initialized && request.method !== "initialize") {
+      this.replyError(request.id, ErrorCodes.invalidRequest, "The agent is not initialized");
+      return;
+    }
+    const method = (request.method as string | undefined) ?? "";
+    if (!hasId && method === "session/cancel") {
+      void this.handleCancel((request.params ?? {}) as Json);
+      return;
+    }
+    if (!hasId) {
+      // Unknown notification: ignored per JSON-RPC.
+      return;
+    }
+    void this.dispatch(method, (request.params ?? {}) as Json, request.id);
+  }
+
+  private async dispatch(method: string, params: Json, id: JsonRpcId): Promise<void> {
+    try {
+      switch (method) {
+        case "initialize":
+          this.handleInitialize(params, id);
+          return;
+        case "authenticate":
+          this.reply(id, {});
+          return;
+        case "session/new":
+          await this.handleSessionNew(params, id);
+          return;
+        case "session/prompt":
+          await this.handlePrompt(params, id);
+          return;
+        case "shutdown":
+          this.reply(id, {});
+          return;
+        default:
+          this.replyError(id, ErrorCodes.methodNotFound, `Method not supported: ${method}`);
+      }
+    } catch (exception) {
+      if (exception instanceof AcpError) {
+        this.replyError(id, exception.code, exception.message, exception.data);
+      } else {
+        this.replyError(id, ErrorCodes.internal, messageOf(exception));
+      }
+    }
+  }
+
+  // --- ACP agent methods ---
+
+  private handleInitialize(_params: Json, id: JsonRpcId): void {
+    this.initialized = true;
+    const hasToken = this.config.getToken() !== undefined;
+    this.clientCapabilities = {};
+    this.reply(id, {
+      protocolVersion: 1,
+      agentCapabilities: {
+        loadSession: false,
+      },
+      authMethods: hasToken
+        ? []
+        : [
+            {
+              id: "forge-token",
+              name: "Forge sign-in",
+              description:
+                "Set FORGE_TOKEN (and optionally FORGE_TENANT_ID / FORGE_BASE_URL) in the adapter environment, then reconnect.",
+            },
+          ],
+    });
+  }
+
+  private async handleSessionNew(params: Json, id: JsonRpcId): Promise<void> {
+    const cwd = params.cwd;
+    if (typeof cwd !== "string" || cwd === "") {
+      this.replyError(id, ErrorCodes.invalidParams, "session/new requires cwd");
+      return;
+    }
+    if (typeof params.mcpServers !== "undefined" && !Array.isArray(params.mcpServers)) {
+      this.replyError(id, ErrorCodes.invalidParams, "mcpServers must be an array");
+      return;
+    }
+
+    let bootstrap: AgentBootstrapResponse;
+    try {
+      bootstrap = await this.forge.bootstrap();
+    } catch (exception) {
+      if (exception instanceof ForgeApiError && exception.status === 401) {
+        this.replyError(id, ErrorCodes.authRequired, "Forge authentication required", {
+          baseUrl: this.config.baseUrl,
+        });
+        return;
+      }
+      throw exception;
+    }
+    if (!bootstrap.canUseAgent) {
+      this.replyError(
+        id,
+        ErrorCodes.invalidRequest,
+        "This account is not allowed to use the Forge agent",
+      );
+      return;
+    }
+
+    let catalog: AgentCatalogResponse | null = null;
+    try {
+      catalog = await this.forge.models();
+    } catch {
+      // Model picker is best-effort; the bootstrap catalog version still gates requests.
+    }
+
+    const session: Session = {
+      id: randomUUID(),
+      cwd,
+      canRunCommands: bootstrap.canRunCommands,
+      limits: {
+        maxInvocationsPerTurn: bootstrap.limits.maxInvocationsPerTurn,
+        maxToolCallsPerTurn: bootstrap.limits.maxToolCallsPerTurn,
+        maxContextFiles: bootstrap.limits.maxContextFiles,
+        maxContextBytes: bootstrap.limits.maxContextBytes,
+        maxReadResultBytes: bootstrap.limits.maxReadResultBytes,
+        maxToolArgumentsBytes: bootstrap.limits.maxToolArgumentsBytes,
+        defaultMaxOutputTokens: bootstrap.limits.defaultMaxOutputTokens,
+      },
+      modelId: catalog?.defaultModelId ?? "economy",
+      catalogVersion: bootstrap.catalogVersion,
+      workspaceRootId: uuidV5(cwd),
+      active: null,
+    };
+    this.sessions.set(session.id, session);
+
+    const configOptions =
+      catalog === null
+        ? []
+        : [
+            {
+              id: "model",
+              name: "Model",
+              category: "model",
+              type: "select",
+              currentValue: catalog.defaultModelId,
+              options: catalog.models.map((model) => ({
+                value: model.id,
+                name: model.name,
+                description: `${model.contextWindow} token context`,
+              })),
+            },
+          ];
+
+    this.reply(id, {
+      sessionId: session.id,
+      configOptions,
+    });
+  }
+
+  private async handlePrompt(params: Json, id: JsonRpcId): Promise<void> {
+    const session = this.sessions.get(params.sessionId as string);
+    if (!session) {
+      this.replyError(id, ErrorCodes.resourceNotFound, "Unknown session", {
+        sessionId: params.sessionId,
+      });
+      return;
+    }
+    const prompt = params.prompt;
+    if (!Array.isArray(prompt)) {
+      this.replyError(id, ErrorCodes.invalidParams, "session/prompt requires a prompt array");
+      return;
+    }
+
+    try {
+      const stopReason = await runTurn(session, prompt as ContentBlock[], {
+        forge: this.forge,
+        client: this.acpClient(),
+      });
+      this.reply(id, { stopReason });
+    } catch (exception) {
+      if (exception instanceof ForgeApiError && exception.status === 401) {
+        this.replyError(id, ErrorCodes.authRequired, "Forge authentication required");
+        return;
+      }
+      throw exception;
+    }
+  }
+
+  private async handleCancel(params: Json): Promise<void> {
+    const session = this.sessions.get(params.sessionId as string);
+    if (session?.active) {
+      await cancelActiveTurn(session, this.forge);
+    }
+  }
+
+  // --- ACP client-side methods (requests the adapter sends to the client) ---
+
+  private acpClient(): AcpClient {
+    return {
+      update: (sessionId, update) => {
+        this.notify("session/update", { sessionId, update });
+      },
+      requestPermission: (sessionId, toolCallId, _toolName) =>
+        this.requestToClient<{ optionId: string }>("session/request_permission", {
+          sessionId,
+          toolCall: { toolCallId },
+          options: [
+            { optionId: "allow_once", name: "Allow once", kind: "allow_once" },
+            { optionId: "reject_once", name: "Reject", kind: "reject_once" },
+          ],
+        })
+          .then((response) => {
+            const optionId = response?.optionId;
+            if (
+              optionId === "allow_once" ||
+              optionId === "allow_always" ||
+              optionId === "reject_always"
+            ) {
+              return optionId;
+            }
+            return "reject_once";
+          })
+          .catch(() => {
+            // A client that cannot answer must not stall the turn silently.
+            throw new AcpError(
+              ErrorCodes.internal,
+              "The client did not answer the permission request",
+            );
+          }),
+      readTextFile: (sessionId, absolutePath, line, limit) =>
+        this.requestToClient<{ content: string }>("fs/read_text_file", {
+          sessionId,
+          path: absolutePath,
+          ...(line !== undefined ? { line } : {}),
+          ...(limit !== undefined ? { limit } : {}),
+        }).then((response) => response.content),
+      writeTextFile: (sessionId, absolutePath, content) =>
+        this.requestToClient<Record<string, never>>("fs/write_text_file", {
+          sessionId,
+          path: absolutePath,
+          content,
+        }).then(() => undefined),
+      runInTerminal: async (sessionId, command, cwd, _timeoutSeconds) => {
+        if (!this.terminalSupported()) return undefined;
+        try {
+          const created = await this.requestToClient<{ terminalId: string }>("terminal/create", {
+            sessionId,
+            command,
+            args: [],
+            cwd,
+            env: [],
+          });
+          const exited = await this.requestToClient<{ exitCode?: number; output?: string }>(
+            "terminal/wait_for_exit",
+            { sessionId, terminalId: created.terminalId },
+          );
+          let output = exited.output ?? "";
+          if (output === "") {
+            const current = await this.requestToClient<{ output: string; truncated?: boolean }>(
+              "terminal/output",
+              {
+                sessionId,
+                terminalId: created.terminalId,
+              },
+            );
+            output = current.output;
+          }
+          await this.requestToClient<Record<string, never>>("terminal/release", {
+            sessionId,
+            terminalId: created.terminalId,
+          });
+          return { exitCode: exited.exitCode, output };
+        } catch {
+          return undefined; // fall back to a local spawn
+        }
+      },
+    };
+  }
+
+  private terminalSupported(): boolean {
+    return (this.clientCapabilities as { terminal?: unknown }).terminal !== undefined;
+  }
+
+  private requestToClient<T>(method: string, params: Json): Promise<T> {
+    const id = this.nextClientRequestId++;
+    return new Promise<T>((resolve, reject) => {
+      this.pendingClientRequests.set(id, {
+        resolve: resolve as (value: unknown) => void,
+        reject,
+      });
+      this.write(encodeMessage({ jsonrpc: "2.0", id, method, params }));
+    });
+  }
+
+  private resolveClientRequest(message: JsonRpcMessage): void {
+    const id = (message as { id: JsonRpcId }).id;
+    const pending = this.pendingClientRequests.get(id);
+    if (!pending) return;
+    this.pendingClientRequests.delete(id);
+    if ("result" in message) {
+      pending.resolve(message.result);
+    } else {
+      const rpcError = (message as { error: { code: number; message: string } }).error;
+      pending.reject(new AcpError(rpcError.code, rpcError.message));
+    }
+  }
+
+  // --- Reply plumbing ---
+
+  private notify(method: string, params: Json): void {
+    this.write(encodeMessage({ jsonrpc: "2.0", method, params }));
+  }
+
+  private reply(id: JsonRpcId, result: unknown): void {
+    this.write(encodeMessage({ jsonrpc: "2.0", id, result }));
+  }
+
+  private replyError(id: JsonRpcId, code: number, message: string, data?: unknown): void {
+    this.write(
+      encodeMessage({
+        jsonrpc: "2.0",
+        id,
+        error: data === undefined ? { code, message } : { code, message, data },
+      }),
+    );
+  }
+}
+
+export class AcpError extends Error {
+  constructor(
+    readonly code: number,
+    message: string,
+    readonly data?: unknown,
+  ) {
+    super(message);
+    this.name = "AcpError";
+  }
+}
+
+function messageOf(exception: unknown): string {
+  return exception instanceof Error ? exception.message : String(exception);
+}
