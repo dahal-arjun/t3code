@@ -1634,7 +1634,9 @@ export const ServerSettings = Schema.Struct({
   textGenerationModelSelection: ModelSelection.pipe(
     Schema.withDecodingDefault(
       Effect.succeed({
-        instanceId: ProviderInstanceId.make("codex"),
+        // forge: this build ships the Forge driver only; it returns D8's
+        // non-LLM fallback for text generation, so titles stay static.
+        instanceId: ProviderInstanceId.make("forge"),
         model: DEFAULT_TEXT_GENERATION_MODEL,
         options: [
           {
