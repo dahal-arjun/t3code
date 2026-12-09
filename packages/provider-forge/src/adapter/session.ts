@@ -75,6 +75,8 @@ export interface Session {
     defaultMaxOutputTokens: number;
   };
   modelId: string;
+  /** Catalog models advertised as the `model` config option; null when the picker probe failed. */
+  catalogModels: ReadonlyArray<{ id: string; name: string; contextWindow: number }> | null;
   catalogVersion: string;
   /** In-flight request id + abort handle, for session/cancel. */
   active: { requestId: string; abort(): void } | null;

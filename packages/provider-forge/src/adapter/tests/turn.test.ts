@@ -9,6 +9,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { runTurn, type AcpClient, type Session } from "../session.js";
+import { ForgeAcpAgent } from "../agent.js";
+import type { JsonRpcMessage } from "../jsonrpc.js";
 import { ForgeClient } from "../forge.js";
 import type { AgentInferenceRequest, StreamEvent } from "../contracts.js";
 import type { SessionUpdate } from "../mapping.js";
@@ -81,6 +83,42 @@ describe("runTurn against a mock Forge gateway", () => {
       if (request.url === "/agent/bootstrap") {
         response.writeHead(200, { "Content-Type": "application/json" });
         response.end(JSON.stringify(bootstrapResponse));
+        return;
+      }
+      if (request.url === "/agent/models") {
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end(
+          JSON.stringify({
+            contractVersion: 1,
+            catalogVersion: "mock-catalog-v1",
+            billingMode: "simulation",
+            defaultModelId: "economy",
+            models: [
+              {
+                id: "economy",
+                name: "Economy",
+                capabilities: { text: true, vision: false, toolNames: ["read_file"] },
+                contextWindow: 128000,
+                maxOutputTokens: 8192,
+                priceVersion: "mock-prices-v1",
+                currency: "USD",
+                inputRateMicrocents: "1",
+                outputRateMicrocents: "2",
+              },
+              {
+                id: "premium",
+                name: "Premium",
+                capabilities: { text: true, vision: true, toolNames: ["read_file"] },
+                contextWindow: 256000,
+                maxOutputTokens: 8192,
+                priceVersion: "mock-prices-v1",
+                currency: "USD",
+                inputRateMicrocents: "3",
+                outputRateMicrocents: "4",
+              },
+            ],
+          }),
+        );
         return;
       }
       if (request.url === "/agent/inference" && request.method === "POST") {
@@ -195,6 +233,7 @@ describe("runTurn against a mock Forge gateway", () => {
         defaultMaxOutputTokens: 1024,
       },
       modelId: "economy",
+      catalogModels: null,
       catalogVersion: "mock-catalog-v1",
       workspaceRootId: uuidV5(workspace),
       active: null,
@@ -350,5 +389,69 @@ describe("runTurn against a mock Forge gateway", () => {
       client: client(updates),
     });
     expect(stopReason).toBe("cancelled");
+  });
+
+  describe("session/set_config_option", () => {
+    // Regression: the adapter advertises a `model` config option in session/new,
+    // and T3 aborts the whole turn when the setter is missing (live failure:
+    // -32601 "Method not supported" -> ProviderAdapterTurnStartError).
+    function harness(): {
+      agent: ForgeAcpAgent;
+      request: (
+        id: number,
+        method: string,
+        params: Record<string, unknown>,
+      ) => Promise<JsonRpcMessage>;
+    } {
+      const waiters = new Map<number, (message: JsonRpcMessage) => void>();
+      const agent = new ForgeAcpAgent({ baseUrl, getToken: () => "test-token" }, (line) => {
+        const message = JSON.parse(line) as JsonRpcMessage;
+        if ("id" in message && typeof message.id === "number") {
+          waiters.get(message.id)?.(message);
+          waiters.delete(message.id);
+        }
+      });
+      return {
+        agent,
+        request: (id, method, params) =>
+          new Promise<JsonRpcMessage>((resolve) => {
+            waiters.set(id, resolve);
+            agent.handleMessage({ jsonrpc: "2.0", id, method, params });
+          }),
+      };
+    }
+
+    it("applies the advertised model option and echoes current values", async () => {
+      const { request } = harness();
+      await request(1, "initialize", {});
+
+      const created = (await request(2, "session/new", { cwd: workspace })) as {
+        result: { sessionId: string; configOptions: Array<Record<string, unknown>> };
+      };
+      expect(created.result.configOptions).toMatchObject([
+        { id: "model", type: "select", currentValue: "economy" },
+      ]);
+
+      const applied = (await request(3, "session/set_config_option", {
+        sessionId: created.result.sessionId,
+        configId: "model",
+        value: "premium",
+      })) as { result: { configOptions: Array<Record<string, unknown>> } };
+      expect(applied.result.configOptions).toMatchObject([{ id: "model", currentValue: "premium" }]);
+
+      const refused = (await request(4, "session/set_config_option", {
+        sessionId: created.result.sessionId,
+        configId: "model",
+        value: "not-a-model",
+      })) as { error: { code: number } };
+      expect(refused.error.code).toBe(-32602);
+
+      const lost = (await request(5, "session/set_config_option", {
+        sessionId: "missing-session",
+        configId: "model",
+        value: "premium",
+      })) as { error: { code: number } };
+      expect(lost.error.code).toBe(-32002);
+    });
   });
 });

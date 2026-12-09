@@ -115,6 +115,9 @@ export class ForgeAcpAgent {
         case "session/prompt":
           await this.handlePrompt(params, id);
           return;
+        case "session/set_config_option":
+          this.handleSetConfigOption(params, id);
+          return;
         case "shutdown":
           this.reply(id, {});
           return;
@@ -227,34 +230,78 @@ export class ForgeAcpAgent {
         defaultMaxOutputTokens: bootstrap.limits.defaultMaxOutputTokens,
       },
       modelId: catalog?.defaultModelId ?? "economy",
+      catalogModels: catalog?.models ?? null,
       catalogVersion: bootstrap.catalogVersion,
       workspaceRootId: uuidV5(cwd),
       active: null,
     };
     this.sessions.set(session.id, session);
 
-    const configOptions =
-      catalog === null
-        ? []
-        : [
-            {
-              id: "model",
-              name: "Model",
-              category: "model",
-              type: "select",
-              currentValue: catalog.defaultModelId,
-              options: catalog.models.map((model) => ({
-                value: model.id,
-                name: model.name,
-                description: `${model.contextWindow} token context`,
-              })),
-            },
-          ];
-
     this.reply(id, {
       sessionId: session.id,
-      configOptions,
+      configOptions: this.configOptionsFor(session),
     });
+  }
+
+  /** The advertised config option set with the session's current values. */
+  private configOptionsFor(session: Session): ReadonlyArray<Json> {
+    if (session.catalogModels === null || session.catalogModels.length === 0) {
+      return [];
+    }
+    return [
+      {
+        id: "model",
+        name: "Model",
+        category: "model",
+        type: "select",
+        currentValue: session.modelId,
+        options: session.catalogModels.map((model) => ({
+          value: model.id,
+          name: model.name,
+          description: `${model.contextWindow} token context`,
+        })),
+      },
+    ];
+  }
+
+  /** Client-side model/config selection; the request must succeed or T3 aborts the turn. */
+  private handleSetConfigOption(params: Json, id: JsonRpcId): void {
+    const session = this.sessions.get(params.sessionId as string);
+    if (!session) {
+      this.replyError(id, ErrorCodes.resourceNotFound, "Unknown session", {
+        sessionId: params.sessionId,
+      });
+      return;
+    }
+    const configId = params.configId;
+    const value = params.value;
+    if (
+      typeof configId !== "string" ||
+      (typeof value !== "string" && typeof value !== "boolean")
+    ) {
+      this.replyError(
+        id,
+        ErrorCodes.invalidParams,
+        "session/set_config_option requires a configId and a string or boolean value",
+      );
+      return;
+    }
+    if (configId === "model") {
+      if (typeof value !== "string") {
+        this.replyError(id, ErrorCodes.invalidParams, "The model option takes a string value");
+        return;
+      }
+      if (
+        session.catalogModels !== null &&
+        !session.catalogModels.some((model) => model.id === value)
+      ) {
+        // -32602 is how an agent refuses a value; T3 surfaces it as a model-selection error.
+        this.replyError(id, ErrorCodes.invalidParams, `Unknown Forge model: ${value}`);
+        return;
+      }
+      session.modelId = value;
+    }
+    this.reply(id, { configOptions: this.configOptionsFor(session) });
   }
 
   private async handlePrompt(params: Json, id: JsonRpcId): Promise<void> {
