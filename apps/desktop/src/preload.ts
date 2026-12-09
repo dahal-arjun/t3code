@@ -590,3 +590,19 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     },
   },
 } satisfies DesktopBridge);
+
+// forge: token-free Forge session bridge (spec WP3 SS5.3). State pushes from
+// the main process over forge:auth:state; the initial read goes through invoke.
+contextBridge.exposeInMainWorld("forgeAuth", {
+  getState: () => ipcRenderer.invoke(IpcChannels.FORGE_AUTH_GET_STATE_CHANNEL),
+  onState: (listener: (state: unknown) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, state: unknown) => listener(state);
+    ipcRenderer.on(IpcChannels.FORGE_AUTH_STATE_CHANNEL, handler);
+    return () => ipcRenderer.removeListener(IpcChannels.FORGE_AUTH_STATE_CHANNEL, handler);
+  },
+  login: () => ipcRenderer.invoke(IpcChannels.FORGE_AUTH_LOGIN_CHANNEL),
+  cancel: () => ipcRenderer.invoke(IpcChannels.FORGE_AUTH_CANCEL_LOGIN_CHANNEL),
+  selectOrg: (orgId: string) =>
+    ipcRenderer.invoke(IpcChannels.FORGE_AUTH_SELECT_ORG_CHANNEL, { orgId }),
+  logout: () => ipcRenderer.invoke(IpcChannels.FORGE_AUTH_LOGOUT_CHANNEL),
+});

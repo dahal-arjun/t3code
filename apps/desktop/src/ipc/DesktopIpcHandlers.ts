@@ -85,6 +85,13 @@ import * as PreviewIpc from "./methods/preview.ts";
 import * as AppActivationIpc from "./methods/appActivation.ts";
 import * as WebLinksIpc from "./methods/webLinks.ts";
 import {
+  forgeAuthGetState,
+  forgeAuthLogin,
+  forgeAuthCancelLogin,
+  forgeAuthSelectOrg,
+  forgeAuthLogout,
+} from "./methods/forgeAuth.ts";
+import {
   completeLegacyLocalStorage,
   takeLegacyLocalStorage,
 } from "./methods/legacyLocalStorage.ts";
@@ -153,6 +160,13 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(setServerExposureMode);
   yield* ipc.handle(setTailscaleServeEnabled);
   yield* ipc.handle(getAdvertisedEndpoints);
+
+  // forge: Forge session bridge (spec WP3 SS5.3).
+  yield* ipc.handle(forgeAuthGetState);
+  yield* ipc.handle(forgeAuthLogin);
+  yield* ipc.handle(forgeAuthCancelLogin);
+  yield* ipc.handle(forgeAuthSelectOrg);
+  yield* ipc.handle(forgeAuthLogout);
 
   yield* ipc.handle(getWslState);
   yield* ipc.handle(setWslBackendEnabled);

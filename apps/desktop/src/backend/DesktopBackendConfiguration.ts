@@ -33,6 +33,7 @@ import * as DesktopShellEnvironment from "../shell/DesktopShellEnvironment.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
 import * as DesktopWslServerTree from "../wsl/DesktopWslServerTree.ts";
+import { ForgeTokenBroker } from "../forge/ForgeTokenBroker.ts";
 
 export class DesktopBackendObservabilitySettingsReadError extends Schema.TaggedError<DesktopBackendObservabilitySettingsReadError>()(
   "DesktopBackendObservabilitySettingsReadError",
@@ -540,7 +541,10 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
     const serverExposure = yield* DesktopServerExposure.DesktopServerExposure;
     const backendExposure = yield* serverExposure.backendConfig;
-
+    // forge: the ForgeDriver forwards the desktop token broker socket and the
+    // gateway URL to the adapter's env (spec WP3 SS5.4). Absent during bring-up.
+    const forgeTokenBroker = yield* Effect.serviceOption(ForgeTokenBroker);
+    const forgeApiUrl = (yield* HostProcess.Environment).FORGE_API_URL;
     const bootstrap = {
       mode: "desktop" as const,
       noBrowser: true,
@@ -581,6 +585,11 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
         T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1",
         T3CODE_CLI_PATH: Option.getOrUndefined(input.cliPath),
         [DESKTOP_HOST_SCOPE_ENV]: input.hostScope,
+        // forge: broker endpoint + gateway URL for the adapter's env (spec WP3 SS5.4).
+        ...(Option.isSome(forgeTokenBroker)
+          ? { FORGE_TOKEN_BROKER: forgeTokenBroker.value.endpoint }
+          : {}),
+        ...(forgeApiUrl === undefined ? {} : { FORGE_BASE_URL: forgeApiUrl }),
       },
       extendEnv: true,
       bootstrap,

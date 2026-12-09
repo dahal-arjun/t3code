@@ -6,12 +6,14 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 
+import * as Electron from "electron";
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -25,6 +27,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
+import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as DesktopAppIdentity from "../app/DesktopAppIdentity.ts";
 import {
   forgeBootstrap,
@@ -34,7 +37,7 @@ import {
   forgeRefreshTokens,
   forgeRevokeSession,
   isForgeAuthFailure,
-  type ForgeApiError,
+  ForgeApiError,
   type ForgeBootstrap,
   type ForgeTokenPair,
 } from "./ForgeApi.ts";
@@ -50,6 +53,7 @@ import {
   type ForgeBrokerResponse,
   type ForgeAuthState,
 } from "./ForgeAuthTypes.ts";
+import { FORGE_AUTH_STATE_CHANNEL } from "../ipc/channels.ts";
 
 const REFRESH_MARGIN_MS = 5 * 60_000;
 const BROKER_CACHE_MARGIN_MS = 60_000;
@@ -131,14 +135,22 @@ const make = Effect.gen(function* () {
   const refreshMutex = yield* Semaphore.make(1);
 
   const electronShell = yield* ElectronShell.ElectronShell;
+  const electronApp = yield* ElectronApp.ElectronApp;
   const safeStorage = yield* ElectronSafeStorage.ElectronSafeStorage;
   const userDataPath = yield* (yield* DesktopAppIdentity.DesktopAppIdentity).resolveUserDataPath;
   const environment = yield* HostProcess.Environment;
   const apiUrl = environment.FORGE_API_URL ?? "http://localhost:5050";
   const webUrl = environment.FORGE_WEB_URL ?? "http://localhost:5173";
-  const httpClient = yield* HttpClient.HttpClient;
+  // Electron main + undici wedge silently on POSTs; use the whatwg-fetch client.
+  const httpClient = yield* HttpClient.HttpClient.pipe(Effect.provide(FetchHttpClient.layer));
   const withClient = <A, R>(self: Effect.Effect<A, ForgeApiError, R>): Effect.Effect<A, ForgeApiError, Exclude<R, HttpClient.HttpClient>> =>
-    self.pipe(Effect.provideService(HttpClient.HttpClient, httpClient));
+    self.pipe(
+      Effect.provideService(HttpClient.HttpClient, httpClient),
+      Effect.timeoutOrElse({
+        duration: Duration.seconds(15),
+        orElse: () => new ForgeApiError({ message: "forge request timed out" }),
+      }),
+    );
   const api = {
     exchangeCode: (body: Parameters<typeof forgeExchangeCode>[1]) =>
       withClient(forgeExchangeCode(apiUrl, body)),
@@ -267,8 +279,13 @@ const make = Effect.gen(function* () {
     if (!bootstrap.tenancyEnabled) {
       return yield* installSession(tokens, bootstrap, null, false);
     }
-    const activeOrgs = (yield* api.tenants(tokens.accessToken)).filter(
-      (tenant) => tenant.status === "Active",
+    const activeOrgsResult = yield* api.tenants(tokens.accessToken).pipe(Effect.result);
+    if (activeOrgsResult._tag === "Failure") {
+      yield* setState({ _tag: "signedOut", reason: "error" });
+      return;
+    }
+    const activeOrgs = activeOrgsResult.success.filter(
+      (tenant) => tenant.status === "Active" || tenant.status === 1,
     );
     if (activeOrgs.length === 0) {
       yield* setState({ _tag: "blocked", reason: "no_org" });
@@ -369,14 +386,14 @@ const make = Effect.gen(function* () {
       redirectUri: loginActive.redirectUri,
     }).pipe(Effect.result);
     if (exchanged._tag === "Failure") {
-      yield* setState({ _tag: "signedOut", reason: "denied" });
+      yield* setState({ _tag: "signedOut", reason: "error" });
       return;
     }
     const bootstrap = yield* api.bootstrap(exchanged.success.accessToken).pipe(
       Effect.result,
     );
     if (bootstrap._tag === "Failure") {
-      yield* setState({ _tag: "signedOut", reason: "denied" });
+      yield* setState({ _tag: "signedOut", reason: "error" });
       return;
     }
     yield* finishOrgResolution(exchanged.success, bootstrap.success);
@@ -575,9 +592,34 @@ const make = Effect.gen(function* () {
   yield* Effect.forkScoped(restore);
   yield* Effect.forkScoped(scheduler);
 
+  // Pushed state for the renderer (spec WP3 SS5.3).
+  const stateStream = SubscriptionRef.changes(stateRef);
+  yield* Effect.forkScoped(
+    Stream.runForEach(stateStream, (state) =>
+      Effect.sync(() => {
+        for (const window of Electron.BrowserWindow.getAllWindows()) {
+          if (!window.isDestroyed()) {
+            window.webContents.send(FORGE_AUTH_STATE_CHANNEL, state);
+          }
+        }
+      }),
+    ),
+  );
+
+  // forge://auth/callback deep links (spec WP3 SS5.2 fallback). The handler
+  // only touches this service's closures, so an empty context is enough.
+  const emptyContext = yield* Effect.context<never>();
+  yield* electronApp.on("open-url", (event: { preventDefault: () => void }, url: string) => {
+    void Effect.runPromiseWith(emptyContext)(handleProtocolUrl(url))
+      .then((consumed) => {
+        if (consumed) event.preventDefault();
+      })
+      .catch(() => undefined);
+  });
+
   return ForgeAuth.of({
     getState: SubscriptionRef.get(stateRef),
-    stateChanges: SubscriptionRef.changes(stateRef),
+    stateChanges: stateStream,
     login: Effect.forkDetach(login).pipe(Effect.asVoid),
     cancelLogin,
     logout,

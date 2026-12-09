@@ -7,7 +7,8 @@ export type ForgeSignedOutReason =
   | "timeout"
   | "expired"
   | "logged_out"
-  | "loopback_unavailable";
+  | "loopback_unavailable"
+  | "error";
 
 export interface ForgeAccount {
   readonly id: string;

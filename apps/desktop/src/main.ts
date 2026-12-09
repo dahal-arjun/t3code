@@ -37,6 +37,8 @@ import * as DesktopApp from "./app/DesktopApp.ts";
 import * as DesktopAppActivation from "./app/DesktopAppActivation.ts";
 import * as DesktopWebLinks from "./app/DesktopWebLinks.ts";
 import * as DesktopAppIdentity from "./app/DesktopAppIdentity.ts";
+import * as ForgeAuthModule from "./forge/ForgeAuth.ts";
+import * as ForgeTokenBrokerModule from "./forge/ForgeTokenBroker.ts";
 import * as DesktopConnectionCatalogStore from "./app/DesktopConnectionCatalogStore.ts";
 import * as DesktopClerk from "./app/DesktopClerk.ts";
 import * as DesktopCliCommand from "./app/DesktopCliCommand.ts";
@@ -210,6 +212,13 @@ const layerDesktopLocalEnvironmentAuth = DesktopLocalEnvironmentAuth.layer.pipe(
   Layer.provideMerge(layerDesktopBackend),
 );
 
+// forge: session core + token broker (spec WP3); identity comes from the
+// backend leg, Electron services + HttpClient arrive at the runtime stage.
+const layerForge = Layer.mergeAll(
+  ForgeTokenBrokerModule.layer.pipe(Layer.provideMerge(ForgeAuthModule.layer)),
+  ForgeAuthModule.layer,
+).pipe(Layer.provideMerge(layerDesktopBackend), Layer.provideMerge(layerElectron));
+
 const layerDesktopApplication = Layer.mergeAll(
   DesktopLifecycle.layer,
   layerDesktopAppActivation,
@@ -230,6 +239,7 @@ const layerDesktopApplication = Layer.mergeAll(
   Layer.provideMerge(layerDesktopSsh),
   Layer.provideMerge(layerDesktopWslBackend),
   Layer.provideMerge(layerDesktopLocalEnvironmentAuth),
+  Layer.provideMerge(layerForge),
 );
 
 // Clerk resolves userData before Electron is ready, so it gets the synchronous FileSystem.

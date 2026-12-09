@@ -45,6 +45,13 @@ export const GET_LOCAL_ENVIRONMENT_BOOTSTRAPS_CHANNEL = "desktop:get-local-envir
 export const GET_LOCAL_ENVIRONMENT_ENABLED_CHANNEL = "desktop:get-local-environment-enabled";
 export const SET_LOCAL_ENVIRONMENT_ENABLED_CHANNEL = "desktop:set-local-environment-enabled";
 export const GET_HOST_ENVIRONMENT_ID_CHANNEL = "desktop:get-host-environment-id";
+// forge: Forge session bridge (spec WP3 SS5.3).
+export const FORGE_AUTH_GET_STATE_CHANNEL = "forge:auth:get-state";
+export const FORGE_AUTH_STATE_CHANNEL = "forge:auth:state";
+export const FORGE_AUTH_LOGIN_CHANNEL = "forge:auth:login";
+export const FORGE_AUTH_CANCEL_LOGIN_CHANNEL = "forge:auth:cancel-login";
+export const FORGE_AUTH_SELECT_ORG_CHANNEL = "forge:auth:select-org";
+export const FORGE_AUTH_LOGOUT_CHANNEL = "forge:auth:logout";
 export const GET_LOCAL_ENVIRONMENT_BEARER_TOKEN_CHANNEL =
   "desktop:get-local-environment-bearer-token";
 export const GET_CLIENT_SETTINGS_CHANNEL = "desktop:get-client-settings";

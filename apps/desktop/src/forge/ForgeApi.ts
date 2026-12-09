@@ -36,7 +36,9 @@ export interface ForgeBootstrap {
 const TenantSchema = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
-  status: Schema.optional(Schema.String),
+  // The gateway serializes the status enum numerically today (1 = Active);
+  // accept the documented string form too.
+  status: Schema.optional(Schema.Union([Schema.Int, Schema.String])),
 });
 export type ForgeTenant = typeof TenantSchema.Type;
 
