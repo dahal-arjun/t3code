@@ -9,6 +9,7 @@ apps/*/dist-exe
 infra/*/dist
 .astro
 packages/*/dist
+packages/*/dist-adapter
 .env
 .env.local
 build/

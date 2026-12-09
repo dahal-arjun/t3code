@@ -9,6 +9,7 @@ import { acpRegistryClient } from "@t3tools/provider-acp-registry/client";
 import { makeProviderClientRegistry, type ProviderIcon } from "@t3tools/provider-core/client";
 import { modelShortName } from "@t3tools/provider-core/modelShortName";
 import { cursorClient } from "@t3tools/provider-cursor/client";
+import { forgeClient } from "@t3tools/provider-forge/client";
 import { fxClient } from "@t3tools/provider-fx/client";
 import { kiroClient } from "@t3tools/provider-kiro/client";
 import { museClient } from "@t3tools/provider-muse/client";
@@ -48,6 +49,8 @@ export const xaiIcon: ProviderIcon = {
 };
 
 export const providerClients = makeProviderClientRegistry([
+  // forge: Forge is the only agent shown in clients (spec WP4/WP5).
+  forgeClient,
   {
     driverKind: ProviderDriverKind.make("codex"),
     label: "Codex",
