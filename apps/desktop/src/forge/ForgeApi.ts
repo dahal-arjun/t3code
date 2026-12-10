@@ -177,8 +177,9 @@ export const forgeRevokeSession = (
     }
   });
 
+// Refresh-token rejection is a 400 (Users.InvalidRefreshToken), not a 401.
 export const isForgeAuthFailure = (error: ForgeApiError): boolean =>
-  error.status === 401 || error.status === 403;
+  error.status === 400 || error.status === 401 || error.status === 403;
 
 /** exp (seconds) from a JWT payload without verifying the signature. */
 export function forgeJwtExpirySeconds(jwt: string): number | undefined {
