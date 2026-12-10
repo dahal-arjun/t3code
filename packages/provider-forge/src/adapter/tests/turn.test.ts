@@ -132,6 +132,8 @@ describe("runTurn against a mock Forge gateway", () => {
                 currency: "USD",
                 inputRateMicrocents: "3",
                 outputRateMicrocents: "4",
+                reasoningEfforts: ["none", "low", "high"],
+                defaultReasoningEffort: "low",
               },
             ],
           }),
@@ -255,6 +257,7 @@ describe("runTurn against a mock Forge gateway", () => {
       },
       modelId: "economy",
       catalogModels: null,
+      reasoningEffort: null,
       catalogVersion: "mock-catalog-v1",
       workspaceRootId: uuidV5(workspace),
       active: null,
@@ -347,6 +350,8 @@ describe("runTurn against a mock Forge gateway", () => {
           contextWindow: 16384,
           maxOutputTokens: 16384,
           toolNames: ["read_file"],
+          reasoningEfforts: [],
+          defaultReasoningEffort: null,
         },
       ],
     };
@@ -357,6 +362,35 @@ describe("runTurn against a mock Forge gateway", () => {
 
     expect(invocations[0]?.body.maxOutputTokens).toBe(16384);
     expect(invocations[0]?.body.toolNames).toEqual(["read_file"]);
+  });
+
+  it("sends the picked reasoning effort only when the selected model lists it", async () => {
+    invocations.length = 0;
+    const forge = new ForgeClient({ baseUrl, getToken: () => "test-token" });
+    const model = {
+      id: "economy",
+      name: "Economy",
+      contextWindow: 16384,
+      maxOutputTokens: 16384,
+      toolNames: ["read_file"],
+      reasoningEfforts: ["none", "low", "high"],
+      defaultReasoningEffort: "low",
+    };
+    const deps = { forge, client: client([]) };
+    const prompt = [{ type: "text" as const, text: "Hi." }];
+
+    // Every invocation of a turn (the mock answers with a tool call first) carries it.
+    const effortsSent = async (reasoningEffort: string | null) => {
+      invocations.length = 0;
+      await runTurn({ ...session(), catalogModels: [model], reasoningEffort }, prompt, deps);
+      expect(invocations.length).toBeGreaterThan(0);
+      return [...new Set(invocations.map((invocation) => invocation.body.reasoningEffort))];
+    };
+
+    expect(await effortsSent("high")).toEqual(["high"]);
+    expect(await effortsSent(null)).toEqual([undefined]);
+    expect(invocations.every((invocation) => !("reasoningEffort" in invocation.body))).toBe(true);
+    expect(await effortsSent("medium")).toEqual([undefined]);
   });
 
   it("maps a length finish reason to max_tokens", async () => {
@@ -444,6 +478,48 @@ describe("runTurn against a mock Forge gateway", () => {
       };
     }
 
+    it("offers the selected model's reasoning efforts and keeps the pick per model", async () => {
+      const { request } = harness();
+      await request(1, "initialize", {});
+      const created = (await request(2, "session/new", { cwd: workspace })) as {
+        result: { sessionId: string; configOptions: Array<Record<string, unknown>> };
+      };
+      const sessionId = created.result.sessionId;
+      // economy lists no efforts, so no picker.
+      expect(created.result.configOptions.map((option) => option.id)).toEqual(["model"]);
+
+      const set = async (id: number, configId: string, value: string) =>
+        (await request(id, "session/set_config_option", { sessionId, configId, value })) as {
+          result?: { configOptions: Array<Record<string, unknown>> };
+          error?: { code: number };
+        };
+
+      const premium = await set(3, "model", "premium");
+      expect(premium.result?.configOptions[1]).toMatchObject({
+        id: "reasoningEffort",
+        category: "thought_level",
+        type: "select",
+        currentValue: "low",
+        options: [
+          { value: "none", name: "None" },
+          { value: "low", name: "Low" },
+          { value: "high", name: "High" },
+        ],
+      });
+
+      expect((await set(4, "reasoningEffort", "high")).result?.configOptions[1]).toMatchObject({
+        currentValue: "high",
+      });
+      expect((await set(5, "reasoningEffort", "medium")).error?.code).toBe(-32602);
+
+      // A model without that effort drops the pick; coming back shows the default again.
+      expect((await set(6, "model", "economy")).result?.configOptions).toHaveLength(1);
+      expect((await set(7, "reasoningEffort", "high")).error?.code).toBe(-32602);
+      expect((await set(8, "model", "premium")).result?.configOptions[1]).toMatchObject({
+        currentValue: "low",
+      });
+    });
+
     it("applies the advertised model option and echoes current values", async () => {
       const { request } = harness();
       await request(1, "initialize", {});
@@ -462,6 +538,7 @@ describe("runTurn against a mock Forge gateway", () => {
       })) as { result: { configOptions: Array<Record<string, unknown>> } };
       expect(applied.result.configOptions).toMatchObject([
         { id: "model", currentValue: "premium" },
+        { id: "reasoningEffort", currentValue: "low" },
       ]);
 
       const refused = (await request(4, "session/set_config_option", {

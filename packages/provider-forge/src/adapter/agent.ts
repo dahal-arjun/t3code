@@ -19,6 +19,12 @@ import { httpMcpServers, McpToolset } from "./mcp.js";
 import { resolvePolicy } from "./policy.js";
 import type { ContentBlock } from "./mapping.js";
 import { cancelActiveTurn, runTurn, type AcpClient, type Session } from "./session.js";
+import {
+  PROVIDER_DEFAULT_EFFORT,
+  REASONING_EFFORT_OPTION_ID,
+  reasoningEffortChoices,
+  reasoningEffortLabel,
+} from "../shared/reasoningEffort.js";
 
 export interface AgentConfig {
   baseUrl: string;
@@ -260,7 +266,10 @@ export class ForgeAcpAgent {
           contextWindow: model.contextWindow,
           maxOutputTokens: model.maxOutputTokens,
           toolNames: model.capabilities.toolNames,
+          reasoningEfforts: model.reasoningEfforts ?? [],
+          defaultReasoningEffort: model.defaultReasoningEffort ?? null,
         })) ?? null,
+      reasoningEffort: null,
       catalogVersion: bootstrap.catalogVersion,
       workspaceRootId: uuidV5(cwd),
       active: null,
@@ -278,7 +287,7 @@ export class ForgeAcpAgent {
     if (session.catalogModels === null || session.catalogModels.length === 0) {
       return [];
     }
-    return [
+    const options: Json[] = [
       {
         id: "model",
         name: "Model",
@@ -292,6 +301,19 @@ export class ForgeAcpAgent {
         })),
       },
     ];
+    // Per model: offered only while a model that lists efforts is selected.
+    const effort = effortChoicesFor(session);
+    if (effort.values.length > 0) {
+      options.push({
+        id: REASONING_EFFORT_OPTION_ID,
+        name: "Reasoning",
+        category: "thought_level",
+        type: "select",
+        currentValue: session.reasoningEffort ?? effort.defaultValue,
+        options: effort.values.map((value) => ({ value, name: reasoningEffortLabel(value) })),
+      });
+    }
+    return options;
   }
 
   /** Client-side model/config selection; the request must succeed or T3 aborts the turn. */
@@ -327,6 +349,23 @@ export class ForgeAcpAgent {
         return;
       }
       session.modelId = value;
+      // A pick the new model does not list falls back to that model's default.
+      if (
+        session.reasoningEffort !== null &&
+        !effortChoicesFor(session).values.includes(session.reasoningEffort)
+      ) {
+        session.reasoningEffort = null;
+      }
+    } else if (configId === REASONING_EFFORT_OPTION_ID) {
+      if (typeof value !== "string" || !effortChoicesFor(session).values.includes(value)) {
+        this.replyError(
+          id,
+          ErrorCodes.invalidParams,
+          `The selected Forge model does not offer reasoning effort: ${String(value)}`,
+        );
+        return;
+      }
+      session.reasoningEffort = value === PROVIDER_DEFAULT_EFFORT ? null : value;
     }
     this.reply(id, { configOptions: this.configOptionsFor(session) });
   }
@@ -535,4 +574,10 @@ function messageOf(exception: unknown): string {
 /** The smaller of the gateway's cap and the organization's, when it sets one. */
 function tighter(gatewayLimit: number, policyLimit: number | null): number {
   return policyLimit === null ? gatewayLimit : Math.min(gatewayLimit, policyLimit);
+}
+
+/** The effort choices of the session's selected model. */
+function effortChoicesFor(session: Session) {
+  const model = session.catalogModels?.find((candidate) => candidate.id === session.modelId);
+  return reasoningEffortChoices(model?.reasoningEfforts, model?.defaultReasoningEffort);
 }

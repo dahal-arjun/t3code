@@ -55,6 +55,10 @@ export interface AgentModelResponse {
   currency: string;
   inputRateMicrocents: string;
   outputRateMicrocents: string;
+  /** reasoning_effort values the model accepts; absent when it has no effort control. */
+  reasoningEfforts?: string[];
+  /** The effort used when a request names none; absent leaves it to the upstream model. */
+  defaultReasoningEffort?: string;
 }
 
 export interface AgentCatalogResponse {
@@ -192,6 +196,8 @@ export interface AgentInferenceRequest {
   maxOutputTokens: number;
   /** MCP tools the editor connected; sent only when there are some, for older gateways. */
   clientTools?: AgentClientTool[];
+  /** One of the model's reasoningEfforts; sent only when the user picked one, for older gateways. */
+  reasoningEffort?: string;
 }
 
 /** An MCP tool offered to the model; the adapter runs it, the gateway only relays it. */

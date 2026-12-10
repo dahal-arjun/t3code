@@ -102,7 +102,12 @@ export interface Session {
     contextWindow: number;
     maxOutputTokens: number;
     toolNames: string[];
+    /** Efforts the model accepts (empty when none) and its admin default. */
+    reasoningEfforts: string[];
+    defaultReasoningEffort: string | null;
   }> | null;
+  /** The effort the user picked for the current model; null uses the model's default. */
+  reasoningEffort: string | null;
   catalogVersion: string;
   /** In-flight request id + abort handle, for session/cancel. */
   active: { requestId: string; abort(): void } | null;
@@ -256,6 +261,13 @@ async function runInvocation(
     request.toolNames.length > 0
   ) {
     request.clientTools = session.mcp.declarations();
+  }
+  // Only a listed effort: the gateway rejects anything else, and older gateways the field itself.
+  if (
+    session.reasoningEffort !== null &&
+    selectedModel?.reasoningEfforts.includes(session.reasoningEffort) === true
+  ) {
+    request.reasoningEffort = session.reasoningEffort;
   }
 
   const partialText = new Map<number, string>();

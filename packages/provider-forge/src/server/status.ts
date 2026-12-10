@@ -8,6 +8,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStreamText";
 import {
+  buildSelectOptionDescriptor,
   buildServerProvider,
   type ServerProviderDraft,
 } from "@t3tools/provider-core/server/snapshotProbe";
@@ -17,6 +18,11 @@ import {
   AuthRequiredError,
   makeTokenSource,
 } from "../shared/tokenSource.js";
+import {
+  REASONING_EFFORT_OPTION_ID,
+  reasoningEffortChoices,
+  reasoningEffortLabel,
+} from "../shared/reasoningEffort.js";
 import { FORGE_PROVIDER, forgeAdapterMissingMessage, resolveForgeAdapterEntry } from "./runtime.ts";
 
 const FORGE_SUPPORTED_RUNTIME_MODES = [
@@ -40,7 +46,29 @@ interface ForgeCatalogBody {
     readonly id: string;
     readonly name: string;
     readonly contextWindow?: number;
+    readonly reasoningEfforts?: ReadonlyArray<string>;
+    readonly defaultReasoningEffort?: string;
   }>;
+}
+
+// The composer's effort picker for a model; the adapter advertises the same
+// choices as a session config option, which the generic option loop then sets.
+function forgeModelCapabilities(model: ForgeCatalogBody["models"][number]) {
+  const effort = reasoningEffortChoices(model.reasoningEfforts, model.defaultReasoningEffort);
+  if (effort.values.length === 0) return EMPTY_CAPABILITIES;
+  return createModelCapabilities({
+    optionDescriptors: [
+      buildSelectOptionDescriptor({
+        id: REASONING_EFFORT_OPTION_ID,
+        label: "Reasoning",
+        options: effort.values.map((value) => ({
+          value,
+          label: reasoningEffortLabel(value),
+          isDefault: value === effort.defaultValue,
+        })),
+      }),
+    ],
+  });
 }
 
 // The gateway catalog is the source of truth for the picker's model list
@@ -55,7 +83,7 @@ export function gatewayCatalogToProviderModels(
     name: model.name,
     isCustom: false,
     ...(model.id === defaultSlug ? { isDefault: true } : {}),
-    capabilities: EMPTY_CAPABILITIES,
+    capabilities: forgeModelCapabilities(model),
   }));
 }
 
