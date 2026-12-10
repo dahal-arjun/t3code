@@ -10,6 +10,7 @@ import {
   FORGE_AUTH_LOGIN_CHANNEL,
   FORGE_AUTH_CANCEL_LOGIN_CHANNEL,
   FORGE_AUTH_SELECT_ORG_CHANNEL,
+  FORGE_AUTH_SWITCH_ORG_CHANNEL,
   FORGE_AUTH_LOGOUT_CHANNEL,
 } from "../channels.ts";
 import { ForgeAuth } from "../../forge/ForgeAuth.ts";
@@ -53,6 +54,17 @@ export const forgeAuthSelectOrg = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.forgeAuth.selectOrg")(function* (input: { readonly orgId: string }) {
     const auth = yield* ForgeAuth;
     yield* auth.selectOrg(input.orgId);
+    return true;
+  }),
+});
+
+export const forgeAuthSwitchOrg = DesktopIpc.makeIpcMethod({
+  channel: FORGE_AUTH_SWITCH_ORG_CHANNEL,
+  payload: Schema.Void,
+  result: Schema.Boolean,
+  handler: Effect.fn("desktop.ipc.forgeAuth.switchOrg")(function* () {
+    const auth = yield* ForgeAuth;
+    yield* auth.switchOrg;
     return true;
   }),
 });

@@ -41,7 +41,7 @@ import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Result from "effect/Result";
 
-import { useContext, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m as resolveNow, type MessageResolver } from "../../i18n/messages";
 
@@ -101,6 +101,8 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { ExpandableText } from "./ExpandableText";
 import { IntervalSecondsField } from "./IntervalSecondsField";
 import { ProviderInstanceCard } from "./ProviderInstanceCard";
+import { ForgeAccountCard } from "../../forge/ForgeAccountCard";
+import { useForgeAuthTag } from "../../forge/forgeAuthStore";
 import { useSecretSources } from "./SecretSourceInput";
 import { ProviderSetupSection, readAntigravityAuthMethod } from "./ProviderSetupSection";
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
@@ -576,6 +578,11 @@ export function EnvironmentProviderSettings({
   const gt = useGT();
   const registry = useContext(RegistryContext);
   const settings = useEnvironmentSettings(environmentId);
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const showForgeAccount =
+    environmentId === primaryEnvironmentId &&
+    typeof window !== "undefined" &&
+    window.forgeAuth !== undefined;
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const canRefreshProviders = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
@@ -610,6 +617,18 @@ export function EnvironmentProviderSettings({
   >(() => new Set());
   const refreshingRef = useRef(false);
   const updatingInstanceIdsRef = useRef<Set<ProviderInstanceId>>(new Set());
+  const forgeAuthTag = useForgeAuthTag();
+  const refreshedForgeCatalogRef = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a sign-in or org switch changes the gateway catalog
+  useEffect(() => {
+    if (!showForgeAccount || forgeAuthTag !== "signedIn") {
+      refreshedForgeCatalogRef.current = false;
+      return;
+    }
+    if (refreshedForgeCatalogRef.current) return;
+    refreshedForgeCatalogRef.current = true;
+    void refreshServerProviders({ environmentId, input: { refreshModels: true } });
+  }, [forgeAuthTag, environmentId, showForgeAccount]);
 
   const acceptUrlAuthentication = useStableCallback(
     (instanceId: ProviderInstanceId, action: AcpRegistryUrlAuthAction) => {
@@ -1061,6 +1080,7 @@ export function EnvironmentProviderSettings({
             />
           </SettingsGroup>
         ) : null}
+        {showForgeAccount ? <ForgeAccountCard /> : null}
         <SettingsGroup
           divided={false}
           className={cn(

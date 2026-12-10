@@ -112,6 +112,8 @@ export class ForgeAuth extends Context.Service<
     readonly cancelLogin: Effect.Effect<void>;
     readonly logout: Effect.Effect<void>;
     readonly selectOrg: (orgId: string) => Effect.Effect<void>;
+    /** Reopen the org picker from settings, keeping the current session. */
+    readonly switchOrg: Effect.Effect<void>;
     /** True when the URL was consumed as a Forge auth callback. */
     readonly handleProtocolUrl: (url: string) => Effect.Effect<boolean>;
     /** Internal: the token broker's credential answer (never the renderer's). */
@@ -353,6 +355,38 @@ const make = Effect.gen(function* () {
     if (session === null) return null;
     const stale = force || (yield* Clock.currentTimeMillis) > session.accessTokenExpiresAtMs - BROKER_CACHE_MARGIN_MS;
     return (stale ? yield* refreshNow : session) as ActiveSession | null;
+  });
+
+  const switchOrg: Effect.Effect<void> = Effect.gen(function* () {
+    const state = yield* SubscriptionRef.get(stateRef);
+    if (state._tag !== "signedIn") return;
+    const session = yield* currentAccess(false);
+    if (session === null || !session.bootstrap.tenancyEnabled) return;
+    const activeOrgsResult = yield* api.tenants(session.accessToken).pipe(Effect.result);
+    if (activeOrgsResult._tag === "Failure") {
+      if (isForgeAuthFailure(activeOrgsResult.failure)) {
+        yield* clearSession("expired");
+      }
+      return;
+    }
+    const activeOrgs = activeOrgsResult.success.filter(
+      (tenant) => tenant.status === "Active" || tenant.status === 1,
+    );
+    if (activeOrgs.length === 0) {
+      yield* setState({ _tag: "blocked", reason: "no_org" });
+      return;
+    }
+    const onlyOrg = activeOrgs.at(0);
+    if (activeOrgs.length === 1 && onlyOrg !== undefined) {
+      yield* installSession(
+        { accessToken: session.accessToken, refreshToken: session.refreshToken },
+        session.bootstrap,
+        onlyOrg.id,
+        session.offline,
+      );
+      return;
+    }
+    yield* setState({ _tag: "selectingOrg", orgs: activeOrgs });
   });
 
   // --- login flow --------------------------------------------------------------
@@ -624,6 +658,7 @@ const make = Effect.gen(function* () {
     cancelLogin,
     logout,
     selectOrg,
+    switchOrg,
     handleProtocolUrl,
     brokerGet,
     brokerInvalidate,

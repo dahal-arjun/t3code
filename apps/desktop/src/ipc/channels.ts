@@ -51,6 +51,7 @@ export const FORGE_AUTH_STATE_CHANNEL = "forge:auth:state";
 export const FORGE_AUTH_LOGIN_CHANNEL = "forge:auth:login";
 export const FORGE_AUTH_CANCEL_LOGIN_CHANNEL = "forge:auth:cancel-login";
 export const FORGE_AUTH_SELECT_ORG_CHANNEL = "forge:auth:select-org";
+export const FORGE_AUTH_SWITCH_ORG_CHANNEL = "forge:auth:switch-org";
 export const FORGE_AUTH_LOGOUT_CHANNEL = "forge:auth:logout";
 export const GET_LOCAL_ENVIRONMENT_BEARER_TOKEN_CHANNEL =
   "desktop:get-local-environment-bearer-token";

@@ -37,6 +37,7 @@ interface ForgeAuthBridge {
   login(): Promise<boolean>;
   cancel(): Promise<boolean>;
   selectOrg(orgId: string): Promise<boolean>;
+  switchOrg(): Promise<boolean>;
   logout(): Promise<boolean>;
 }
 

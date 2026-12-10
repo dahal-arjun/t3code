@@ -89,6 +89,7 @@ import {
   forgeAuthLogin,
   forgeAuthCancelLogin,
   forgeAuthSelectOrg,
+  forgeAuthSwitchOrg,
   forgeAuthLogout,
 } from "./methods/forgeAuth.ts";
 import {
@@ -166,6 +167,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(forgeAuthLogin);
   yield* ipc.handle(forgeAuthCancelLogin);
   yield* ipc.handle(forgeAuthSelectOrg);
+  yield* ipc.handle(forgeAuthSwitchOrg);
   yield* ipc.handle(forgeAuthLogout);
 
   yield* ipc.handle(getWslState);

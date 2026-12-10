@@ -604,5 +604,6 @@ contextBridge.exposeInMainWorld("forgeAuth", {
   cancel: () => ipcRenderer.invoke(IpcChannels.FORGE_AUTH_CANCEL_LOGIN_CHANNEL),
   selectOrg: (orgId: string) =>
     ipcRenderer.invoke(IpcChannels.FORGE_AUTH_SELECT_ORG_CHANNEL, { orgId }),
+  switchOrg: () => ipcRenderer.invoke(IpcChannels.FORGE_AUTH_SWITCH_ORG_CHANNEL),
   logout: () => ipcRenderer.invoke(IpcChannels.FORGE_AUTH_LOGOUT_CHANNEL),
 });

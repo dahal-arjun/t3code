@@ -12,20 +12,27 @@ interface ForgeAuthBridge {
 /** The bridge's `_tag` verbatim, including transitional states such as `authorizing`. */
 export type ForgeAuthTag = string | null;
 
+export interface ForgeAuthStateView {
+  readonly _tag: string;
+  readonly account?: { readonly display: string };
+  readonly orgId?: string | null;
+}
+
 function bridge(): ForgeAuthBridge | undefined {
   return (window as unknown as { forgeAuth?: ForgeAuthBridge }).forgeAuth;
 }
 
+let cachedState: ForgeAuthStateView | null = null;
 let cachedTag: ForgeAuthTag = null;
 const listeners = new Set<() => void>();
 let subscribed = false;
 let receivedPush = false;
 
 function update(state: unknown): void {
-  const rawTag = (state as { _tag?: unknown } | null)?._tag;
-  const tag = typeof rawTag === "string" ? rawTag : null;
-  if (tag === cachedTag) return;
-  cachedTag = tag;
+  const view =
+    state !== null && typeof state === "object" ? (state as ForgeAuthStateView) : null;
+  cachedState = view;
+  cachedTag = typeof view?._tag === "string" ? view._tag : null;
   for (const listener of listeners) listener();
 }
 
@@ -60,4 +67,12 @@ function getSnapshot(): ForgeAuthTag {
 
 export function useForgeAuthTag(): ForgeAuthTag {
   return useSyncExternalStore(subscribe, getSnapshot, () => null);
+}
+
+export function useForgeAuthState(): ForgeAuthStateView | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => cachedState,
+    () => null,
+  );
 }
