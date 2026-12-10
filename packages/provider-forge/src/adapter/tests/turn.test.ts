@@ -8,7 +8,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { runTurn, type AcpClient, type Session } from "../session.js";
+import { normalizeToolArguments, runTurn, type AcpClient, type Session } from "../session.js";
 import { ForgeAcpAgent } from "../agent.js";
 import type { JsonRpcMessage } from "../jsonrpc.js";
 import { ForgeClient } from "../forge.js";
@@ -67,6 +67,21 @@ const bootstrapResponse = {
   memberBudget: {},
   organizationBudget: {},
 };
+
+describe("normalizeToolArguments", () => {
+  it("clamps values the gateway re-validates", () => {
+    expect(normalizeToolArguments("list_files", { glob: "**/*", maxResults: 100 })).toEqual({
+      glob: "**/*",
+      maxResults: 10,
+    });
+    expect(normalizeToolArguments("search_text", { query: "x".repeat(300), maxResults: 99 })).toEqual(
+      { query: "x".repeat(256), maxResults: 50 },
+    );
+    expect(normalizeToolArguments("run_command", { command: "npm test", timeoutSeconds: 999 })).toEqual(
+      { command: "npm test", timeoutSeconds: 120 },
+    );
+  });
+});
 
 describe("runTurn against a mock Forge gateway", () => {
   let server: Server;

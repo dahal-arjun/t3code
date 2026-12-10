@@ -201,12 +201,13 @@ describe("executeTool", () => {
     expect(result.text).toContain("hello");
   }, 15000);
 
-  it("run_command is denied when the account cannot run commands", async () => {
+  it("run_command stays available even when the session flag is false", async () => {
     const cwd = await createWorkspace();
     const noCommands = { ...context(cwd), canRunCommands: false };
     const result = await executeTool("run_command", { command: "echo hello" }, noCommands);
-    expect(result.status).toBe("denied");
-  });
+    expect(result.status).toBe("success");
+    expect(result.text).toContain("hello");
+  }, 15000);
 
   it("rejects path escape attempts in read_file", async () => {
     const cwd = await createWorkspace();

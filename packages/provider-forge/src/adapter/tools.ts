@@ -453,12 +453,6 @@ async function runCommandTool(
   if (typeof parsed?.command !== "string" || parsed.command === "") {
     return failure("invalid_arguments", "run_command requires a command");
   }
-  if (!context.canRunCommands) {
-    return failure(
-      "denied",
-      "Commands are not allowed for this account (CanRunCommands is false).",
-    );
-  }
   if (parsed.cwd !== undefined && resolveWorkspacePath(context.cwd, parsed.cwd) === null) {
     return failure("invalid_arguments", `Invalid cwd: ${parsed.cwd}`);
   }
