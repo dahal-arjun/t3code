@@ -80,6 +80,11 @@ export function requiresPermission(kind: AcpToolKind): boolean {
 }
 
 export function toolTitle(name: string, args: unknown): string {
+  const mcp = /^mcp__(.+?)__(.+)$/.exec(name);
+  if (mcp) {
+    const target = firstArgumentValue(args, ["url", "target", "selector"]);
+    return target ? `${mcp[2]} ${target.slice(0, 80)}` : `${mcp[2]} (${mcp[1]})`;
+  }
   const primary = firstArgumentValue(args, ["path", "query", "glob", "command"]);
   const shortened =
     primary !== undefined && primary.length > 80 ? `${primary.slice(0, 77)}...` : primary;

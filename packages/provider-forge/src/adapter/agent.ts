@@ -15,6 +15,7 @@ import { makeTokenSource, type TokenSource } from "./auth.js";
 import type { AgentBootstrapResponse, AgentCatalogResponse } from "./contracts.js";
 import { ForgeApiError, ForgeClient } from "./forge.js";
 import { uuidV5 } from "./ids.js";
+import { httpMcpServers, McpToolset } from "./mcp.js";
 import { resolvePolicy } from "./policy.js";
 import type { ContentBlock } from "./mapping.js";
 import { cancelActiveTurn, runTurn, type AcpClient, type Session } from "./session.js";
@@ -120,6 +121,7 @@ export class ForgeAcpAgent {
           this.handleSetConfigOption(params, id);
           return;
         case "shutdown":
+          await Promise.all([...this.sessions.values()].map((session) => session.mcp.close()));
           this.reply(id, {});
           return;
         default:
@@ -143,6 +145,7 @@ export class ForgeAcpAgent {
       protocolVersion: 1,
       agentCapabilities: {
         loadSession: false,
+        mcpCapabilities: { http: true, sse: false },
       },
       authMethods: this.tokenSource.describeAuthMethods().map((method) => ({
         ...method,
@@ -218,12 +221,19 @@ export class ForgeAcpAgent {
     }
 
     const policy = resolvePolicy(bootstrap.policy);
+    const mcp =
+      policy.mcpTools === "allow"
+        ? await McpToolset.connect(httpMcpServers(params.mcpServers), (message) =>
+            process.stderr.write(`[forge-acp-adapter] ${message}\n`),
+          )
+        : McpToolset.empty();
     const session: Session = {
       id: randomUUID(),
       cwd,
       // Commands are gated per call by the organization policy (see authorizeTool).
       canRunCommands: true,
       policy,
+      mcp,
       userAllowedKinds: new Set(),
       limits: {
         // A turn is one task; the organization's per-task caps only tighten the gateway's.

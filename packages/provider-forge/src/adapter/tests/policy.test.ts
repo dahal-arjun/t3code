@@ -12,6 +12,7 @@ import {
   type ResolvedPolicy,
 } from "../policy.js";
 import { authorizeTool, type AcpClient, type PermissionRequest, type Session } from "../session.js";
+import { McpToolset } from "../mcp.js";
 import { commandEnvironment, executeTool } from "../tools.js";
 
 const allowAll: ResolvedPolicy = {
@@ -116,6 +117,7 @@ describe("authorizeTool", () => {
       workspaceRootId: "root",
       canRunCommands: true,
       policy,
+      mcp: McpToolset.empty(),
       userAllowedKinds: new Set(),
       limits: {
         maxInvocationsPerTurn: 8,

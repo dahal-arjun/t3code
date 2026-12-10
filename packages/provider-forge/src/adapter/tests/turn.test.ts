@@ -16,6 +16,7 @@ import type { AgentInferenceRequest, StreamEvent } from "../contracts.js";
 import type { SessionUpdate } from "../mapping.js";
 import { sha256Hex } from "../tools.js";
 import { uuidV5 } from "../ids.js";
+import { McpToolset } from "../mcp.js";
 import { DefaultPolicy } from "../policy.js";
 
 interface CapturedInvocation {
@@ -240,6 +241,7 @@ describe("runTurn against a mock Forge gateway", () => {
       cwd: workspace,
       canRunCommands: true,
       policy: { ...DefaultPolicy, writeApproval: "allow", executeApproval: "allow" },
+      mcp: McpToolset.empty(),
       userAllowedKinds: new Set(),
       limits: {
         maxInvocationsPerTurn: 8,

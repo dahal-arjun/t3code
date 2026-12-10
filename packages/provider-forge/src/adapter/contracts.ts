@@ -90,6 +90,7 @@ export interface AgentPolicy {
   commandDenyPatterns?: string[];
   networkCommands?: "ask" | "deny";
   allowedNetworkHosts?: string[];
+  mcpTools?: "allow" | "deny";
 }
 
 export interface AgentBootstrapResponse {
@@ -189,6 +190,15 @@ export interface AgentInferenceRequest {
   messages: AgentMessage[];
   toolNames: string[];
   maxOutputTokens: number;
+  /** MCP tools the editor connected; sent only when there are some, for older gateways. */
+  clientTools?: AgentClientTool[];
+}
+
+/** An MCP tool offered to the model; the adapter runs it, the gateway only relays it. */
+export interface AgentClientTool {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
 }
 
 // --- Stream events (discriminated by "type") ---

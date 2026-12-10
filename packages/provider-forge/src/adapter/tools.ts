@@ -40,11 +40,13 @@ export interface ToolExecutionContext {
 // A command must not see them: any prompt-injected command could ask the broker for
 // the user's access token.
 const HiddenEnvironmentKey = /^(FORGE_|T3CODE_|ELECTRON_|VITE_)/i;
+// T3's port scanner links a dev server to its thread through this, so the preview can find it.
+const SharedEnvironmentKeys = new Set(["T3CODE_THREAD_ID"]);
 
 export function commandEnvironment(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const result: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(environment)) {
-    if (!HiddenEnvironmentKey.test(key)) result[key] = value;
+    if (SharedEnvironmentKeys.has(key) || !HiddenEnvironmentKey.test(key)) result[key] = value;
   }
   return result;
 }

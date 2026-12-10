@@ -32,7 +32,8 @@ import {
   type ContentBlock,
   type SessionUpdate,
 } from "./mapping.js";
-import { evaluateCommand, evaluateWrite, type ResolvedPolicy } from "./policy.js";
+import type { McpToolset } from "./mcp.js";
+import { evaluateCommand, evaluateMcpTool, evaluateWrite, type ResolvedPolicy } from "./policy.js";
 import { executeTool, type FileSystemAccess, type ToolExecutionContext } from "./tools.js";
 
 /** The subset of ACP client capability the adapter uses. */
@@ -78,6 +79,8 @@ export interface Session {
   workspaceRootId: string;
   canRunCommands: boolean;
   policy: ResolvedPolicy;
+  /** MCP servers the editor connected for this session. */
+  mcp: McpToolset;
   /** Tool kinds the user allowed for the rest of the session, where the organization lets them. */
   userAllowedKinds: Set<AcpToolKind>;
   limits: {
@@ -246,6 +249,14 @@ async function runInvocation(
     toolNames: selectedModel?.toolNames ?? TOOL_NAMES_FOR_SESSION,
     maxOutputTokens: selectedModel?.maxOutputTokens ?? session.limits.defaultMaxOutputTokens,
   };
+  // A tool-less model gets no client tools either; the gateway rejects them without built-ins.
+  if (
+    session.policy.mcpTools === "allow" &&
+    session.mcp.tools.length > 0 &&
+    request.toolNames.length > 0
+  ) {
+    request.clientTools = session.mcp.declarations();
+  }
 
   const partialText = new Map<number, string>();
   const toolCallOrder: string[] = [];
@@ -452,7 +463,10 @@ async function executeCollectedTools(
       if (refused !== null) {
         result = refused;
       } else {
-        result = await executeTool(call.name, call.arguments, context);
+        const mcpTool = session.mcp.find(call.name);
+        result = mcpTool
+          ? await session.mcp.call(mcpTool, call.arguments, session.limits.maxReadResultBytes)
+          : await executeTool(call.name, call.arguments, context);
         executedInTurn += 1;
       }
       status = result.status;
@@ -483,17 +497,20 @@ export async function authorizeTool(
   client: AcpClient,
   call: { toolCallId: string; name: string; arguments: unknown },
 ): Promise<AgentToolResult | null> {
-  const kind = toolKind(call.name);
-  if (kind !== "edit" && kind !== "execute") return null;
+  const mcpTool = session.mcp.find(call.name);
+  const kind = mcpTool ? "other" : toolKind(call.name);
+  if (!mcpTool && kind !== "edit" && kind !== "execute") return null;
 
   const command =
     kind === "execute" && call.arguments !== null && typeof call.arguments === "object"
       ? (call.arguments as { command?: unknown }).command
       : undefined;
-  const decision =
-    kind === "execute"
+  const decision = mcpTool
+    ? evaluateMcpTool(mcpTool.readOnly, session.policy)
+    : kind === "execute"
       ? evaluateCommand(typeof command === "string" ? command : "", session.policy)
       : evaluateWrite(session.policy);
+  if (mcpTool && decision.decision === "allow" && mcpTool.readOnly) return null;
   if (decision.decision === "deny") return deniedResult(`Refused: ${decision.reason}`);
 
   const approvalRequired = decision.decision === "ask";

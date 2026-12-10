@@ -68,6 +68,8 @@ function makeForgeAcpAdapterFlavor(options: ForgeAdapterV2Options): AcpAdapterV2
     driver: FORGE_PROVIDER,
     capabilities: ForgeProviderCapabilitiesV2,
     makeRuntime,
+    // The adapter speaks MCP over HTTP itself, which is how it reaches T3's preview browser.
+    mcpOverHttp: true,
     permissionDisposition: (policy, request) =>
       forgeApprovalRequired(request._meta) ? "ask" : acpPermissionDisposition(policy, request),
   };

@@ -21,6 +21,7 @@ export interface ResolvedPolicy {
   readonly maxInvocationsPerTask: number | null;
   readonly maxToolCallsPerTask: number | null;
   readonly maxTaskDurationSeconds: number | null;
+  readonly mcpTools: "allow" | "deny";
 }
 
 // Matches the backend's TenantAgentPolicy.Default: ask before every change and command.
@@ -33,6 +34,7 @@ export const DefaultPolicy: ResolvedPolicy = {
   maxInvocationsPerTask: null,
   maxToolCallsPerTask: null,
   maxTaskDurationSeconds: null,
+  mcpTools: "allow",
 };
 
 const approvalMode = (value: unknown): "ask" | "allow" | "deny" | undefined =>
@@ -58,6 +60,7 @@ export function resolvePolicy(policy: AgentPolicy | null | undefined): ResolvedP
     maxInvocationsPerTask: positive(policy.maxInvocationsPerTask),
     maxToolCallsPerTask: positive(policy.maxToolCallsPerTask),
     maxTaskDurationSeconds: positive(policy.maxTaskDurationSeconds),
+    mcpTools: policy.mcpTools === "deny" ? "deny" : "allow",
   };
 }
 
@@ -72,6 +75,29 @@ export function evaluateWrite(policy: ResolvedPolicy): PolicyDecision {
       return {
         decision: "ask",
         reason: "Your organization asks before each file change.",
+        everyTime: false,
+      };
+    case "allow":
+      return { decision: "allow" };
+  }
+}
+
+/** Read-only MCP tools (browser status, snapshots) run freely; the rest are treated like commands. */
+export function evaluateMcpTool(readOnly: boolean, policy: ResolvedPolicy): PolicyDecision {
+  if (policy.mcpTools === "deny") {
+    return { decision: "deny", reason: "Your organization does not allow MCP tools." };
+  }
+  if (readOnly) return { decision: "allow" };
+  switch (policy.executeApproval) {
+    case "deny":
+      return {
+        decision: "deny",
+        reason: "Your organization does not allow the agent to run tools.",
+      };
+    case "ask":
+      return {
+        decision: "ask",
+        reason: "Your organization asks before each tool that can change things.",
         everyTime: false,
       };
     case "allow":
