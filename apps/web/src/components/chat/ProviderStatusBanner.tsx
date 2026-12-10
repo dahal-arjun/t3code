@@ -8,7 +8,7 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { memo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { InfoIcon, XIcon } from "lucide-react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button, InlineButton } from "../ui/button";
@@ -22,6 +22,7 @@ import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useForgeAuthTag, type ForgeAuthTag } from "../../forge/forgeAuthStore";
 
 function getIncompatibleVersion(status: ServerProvider) {
   const compatibility = status.compatibilityAdvisory;
@@ -176,17 +177,43 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
   const refreshingRef = useRef(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const refresh = async () => {
-    if (!status || !canRefresh || refreshingRef.current) return;
+  const refresh = async (): Promise<boolean> => {
+    if (!status || !canRefresh || refreshingRef.current) return false;
     refreshingRef.current = true;
     setIsRefreshing(true);
-    await refreshProviders({
-      environmentId,
-      input: { instanceId: status.instanceId, refreshModels: true },
-    });
-    refreshingRef.current = false;
-    setIsRefreshing(false);
+    try {
+      await refreshProviders({
+        environmentId,
+        input: { instanceId: status.instanceId, refreshModels: true },
+      });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshingRef.current = false;
+      setIsRefreshing(false);
+    }
   };
+
+  // forge: the catalog probe first runs at server boot, before the desktop's
+  // broker has a session, so it reports "not signed in". When the Forge login
+  // gate crosses into signedIn (fresh login OR restored session), re-run the
+  // probe immediately instead of leaving the banner until manual Refresh.
+  const forgeAuthTag = useForgeAuthTag();
+  const autoRefreshedFor = useRef<ForgeAuthTag>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- re-probe the provider catalog when the desktop's auth state transitions to signedIn
+  useEffect(() => {
+    if (forgeAuthTag !== "signedIn") {
+      autoRefreshedFor.current = null;
+      return;
+    }
+    if (autoRefreshedFor.current === "signedIn") return;
+    if (!status || !canRefresh) return; // snapshot/permission not hydrated yet
+    autoRefreshedFor.current = "signedIn";
+    void refresh().then((refreshed) => {
+      if (!refreshed) autoRefreshedFor.current = null;
+    });
+  }, [forgeAuthTag, status, canRefresh]);
 
   if (!status || getProviderStatusBannerKey(status) === null) {
     return null;
