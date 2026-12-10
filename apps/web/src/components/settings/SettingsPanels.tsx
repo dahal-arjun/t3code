@@ -33,6 +33,7 @@ import {
   managedUpdatesDenial,
   managedUpdatesMessage,
 } from "@t3tools/client-runtime/contract-labels";
+import { PRODUCT_ATTRIBUTION } from "@t3tools/shared/branding";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { resolvePastedPath } from "@t3tools/shared/path";
@@ -2553,7 +2554,7 @@ export function AboutSettingsPanel() {
           {...setting("privacy-policy")}
           description={
             telemetryOff === undefined
-              ? gt`How we handle your data, including the pseudonymous product usage data T3 Code collects.`
+              ? gt`How we handle your data, including the pseudonymous product usage data Forge collects.`
               : gt`How we handle your data. ${{ telemetryOff }}`
           }
           control={
@@ -2568,7 +2569,12 @@ export function AboutSettingsPanel() {
         />
         <SettingsRow
           {...setting("open-source-licenses")}
-          description={gt`Notices for dependencies, assets, and optional tools used by T3 Code.`}
+          description={
+            <>
+              {PRODUCT_ATTRIBUTION}{" "}
+              {gt`Notices for dependencies, assets, and optional tools used by Forge.`}
+            </>
+          }
           control={
             <Button
               render={<Link to="/settings/open-source-licenses" />}

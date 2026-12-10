@@ -11,13 +11,15 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
 import * as Electron from "electron";
+import {
+  DEVELOPMENT_URL_SCHEME,
+  PRODUCTION_URL_SCHEME,
+  desktopUrlScheme,
+} from "@t3tools/shared/branding";
 
 export const DESKTOP_HOST = "app";
-const DESKTOP_PRODUCTION_SCHEME = "t3code";
-const DESKTOP_DEVELOPMENT_SCHEME = "t3code-dev";
-
 export function getDesktopScheme(isDevelopment: boolean): string {
-  return isDevelopment ? DESKTOP_DEVELOPMENT_SCHEME : DESKTOP_PRODUCTION_SCHEME;
+  return desktopUrlScheme(isDevelopment);
 }
 
 export function getDesktopOrigin(isDevelopment: boolean): string {
@@ -111,7 +113,7 @@ function withContentSecurityPolicy(response: Response, policy: string): Response
 function registerDesktopSchemePrivilegesSync(): void {
   Electron.protocol.registerSchemesAsPrivileged([
     {
-      scheme: DESKTOP_PRODUCTION_SCHEME,
+      scheme: PRODUCTION_URL_SCHEME,
       privileges: {
         standard: true,
         secure: true,
@@ -123,7 +125,7 @@ function registerDesktopSchemePrivilegesSync(): void {
       },
     },
     {
-      scheme: DESKTOP_DEVELOPMENT_SCHEME,
+      scheme: DEVELOPMENT_URL_SCHEME,
       privileges: {
         standard: true,
         secure: true,

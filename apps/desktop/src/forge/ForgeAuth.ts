@@ -53,6 +53,11 @@ import {
   type ForgeBrokerResponse,
   type ForgeAuthState,
 } from "./ForgeAuthTypes.ts";
+import {
+  AUTH_CALLBACK_URL,
+  DEFAULT_FORGE_API_URL,
+  DEFAULT_FORGE_WEB_URL,
+} from "@t3tools/shared/branding";
 import { FORGE_AUTH_STATE_CHANNEL } from "../ipc/channels.ts";
 
 const REFRESH_MARGIN_MS = 5 * 60_000;
@@ -60,7 +65,7 @@ const BROKER_CACHE_MARGIN_MS = 60_000;
 const REFRESH_TICK_MS = 60_000;
 const REFRESH_FILE = "forge-refresh.enc";
 const SESSION_FILE = "forge-session.json";
-export const FORGE_PROTOCOL_CALLBACK_PREFIX = "forge://auth/callback";
+export const FORGE_PROTOCOL_CALLBACK_PREFIX = AUTH_CALLBACK_URL;
 
 const PersistedSessionSchema = Schema.Struct({
   accountId: Schema.String,
@@ -70,17 +75,12 @@ const PersistedSessionSchema = Schema.Struct({
   tenancyEnabled: Schema.Boolean,
 });
 type PersistedSession = typeof PersistedSessionSchema.Type;
-const decodePersistedSession = Schema.decodeEffect(
-  Schema.fromJsonString(PersistedSessionSchema),
-);
+const decodePersistedSession = Schema.decodeEffect(Schema.fromJsonString(PersistedSessionSchema));
 const encodePersistedSession = Schema.encodeSync(Schema.fromJsonString(PersistedSessionSchema));
 
-class ForgeStorageError extends Schema.TaggedError<ForgeStorageError>()(
-  "ForgeStorageError",
-  {
-    cause: Schema.Defect(),
-  },
-) {
+class ForgeStorageError extends Schema.TaggedError<ForgeStorageError>()("ForgeStorageError", {
+  cause: Schema.Defect(),
+}) {
   override get message() {
     return "A Forge session storage operation failed.";
   }
@@ -141,11 +141,13 @@ const make = Effect.gen(function* () {
   const safeStorage = yield* ElectronSafeStorage.ElectronSafeStorage;
   const userDataPath = yield* (yield* DesktopAppIdentity.DesktopAppIdentity).resolveUserDataPath;
   const environment = yield* HostProcess.Environment;
-  const apiUrl = environment.FORGE_API_URL ?? "http://localhost:5050";
-  const webUrl = environment.FORGE_WEB_URL ?? "http://localhost:5173";
+  const apiUrl = environment.FORGE_API_URL ?? DEFAULT_FORGE_API_URL;
+  const webUrl = environment.FORGE_WEB_URL ?? DEFAULT_FORGE_WEB_URL;
   // Electron main + undici wedge silently on POSTs; use the whatwg-fetch client.
   const httpClient = yield* HttpClient.HttpClient.pipe(Effect.provide(FetchHttpClient.layer));
-  const withClient = <A, R>(self: Effect.Effect<A, ForgeApiError, R>): Effect.Effect<A, ForgeApiError, Exclude<R, HttpClient.HttpClient>> =>
+  const withClient = <A, R>(
+    self: Effect.Effect<A, ForgeApiError, R>,
+  ): Effect.Effect<A, ForgeApiError, Exclude<R, HttpClient.HttpClient>> =>
     self.pipe(
       Effect.provideService(HttpClient.HttpClient, httpClient),
       Effect.timeoutOrElse({
@@ -242,7 +244,8 @@ const make = Effect.gen(function* () {
     const jwtExpMs = (forgeJwtExpirySeconds(tokens.accessToken) ?? 0) * 1000;
     const session: ActiveSession = {
       accessToken: tokens.accessToken,
-      accessTokenExpiresAtMs: jwtExpMs > 0 ? jwtExpMs : (yield* Clock.currentTimeMillis) + 55 * 60_000,
+      accessTokenExpiresAtMs:
+        jwtExpMs > 0 ? jwtExpMs : (yield* Clock.currentTimeMillis) + 55 * 60_000,
       refreshToken: tokens.refreshToken,
       bootstrap,
       tenantId,
@@ -353,7 +356,9 @@ const make = Effect.gen(function* () {
   const currentAccess = Effect.fn("forge/auth.currentAccess")(function* (force: boolean) {
     const session = yield* Ref.get(sessionRef);
     if (session === null) return null;
-    const stale = force || (yield* Clock.currentTimeMillis) > session.accessTokenExpiresAtMs - BROKER_CACHE_MARGIN_MS;
+    const stale =
+      force ||
+      (yield* Clock.currentTimeMillis) > session.accessTokenExpiresAtMs - BROKER_CACHE_MARGIN_MS;
     return (stale ? yield* refreshNow : session) as ActiveSession | null;
   });
 
@@ -413,19 +418,19 @@ const make = Effect.gen(function* () {
       return;
     }
     yield* setState({ _tag: "exchanging" });
-    const exchanged = yield* api.exchangeCode({
-      clientId: "forge-desktop",
-      code,
-      codeVerifier: loginActive.verifier,
-      redirectUri: loginActive.redirectUri,
-    }).pipe(Effect.result);
+    const exchanged = yield* api
+      .exchangeCode({
+        clientId: "forge-desktop",
+        code,
+        codeVerifier: loginActive.verifier,
+        redirectUri: loginActive.redirectUri,
+      })
+      .pipe(Effect.result);
     if (exchanged._tag === "Failure") {
       yield* setState({ _tag: "signedOut", reason: "error" });
       return;
     }
-    const bootstrap = yield* api.bootstrap(exchanged.success.accessToken).pipe(
-      Effect.result,
-    );
+    const bootstrap = yield* api.bootstrap(exchanged.success.accessToken).pipe(Effect.result);
     if (bootstrap._tag === "Failure") {
       yield* setState({ _tag: "signedOut", reason: "error" });
       return;
@@ -441,7 +446,8 @@ const make = Effect.gen(function* () {
     const pkce = newPkce();
     const loopback = yield* startForgeLoopback().pipe(Effect.result);
     const activeLoopback = loopback._tag === "Success" ? loopback.success : null;
-    const method: "loopback" | "customScheme" = activeLoopback === null ? "customScheme" : "loopback";
+    const method: "loopback" | "customScheme" =
+      activeLoopback === null ? "customScheme" : "loopback";
     const redirectUri = activeLoopback?.redirectUri ?? FORGE_PROTOCOL_CALLBACK_PREFIX;
     const callback = yield* Deferred.make<URLSearchParams>();
     const activeLogin: ActiveLogin = {
@@ -496,9 +502,7 @@ const make = Effect.gen(function* () {
     yield* cancelLogin;
     const session = yield* Ref.get(sessionRef);
     if (session !== null) {
-      yield* api.revoke(session.accessToken, session.bootstrap.sessionId).pipe(
-        Effect.ignore,
-      );
+      yield* api.revoke(session.accessToken, session.bootstrap.sessionId).pipe(Effect.ignore);
     }
     yield* clearSession("logged_out");
   });
@@ -600,9 +604,7 @@ const make = Effect.gen(function* () {
       });
       return;
     }
-    const bootstrap = yield* api.bootstrap(refreshed.success.accessToken).pipe(
-      Effect.result,
-    );
+    const bootstrap = yield* api.bootstrap(refreshed.success.accessToken).pipe(Effect.result);
     if (bootstrap._tag === "Failure") {
       yield* clearPersistedFiles;
       return;
