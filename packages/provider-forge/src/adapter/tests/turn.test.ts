@@ -336,6 +336,30 @@ describe("runTurn against a mock Forge gateway", () => {
     expect(["end_turn", "max_turn_requests"]).toContain(stopReason);
   });
 
+  it("uses the selected model's live max output and tool list", async () => {
+    invocations.length = 0;
+    const forge = new ForgeClient({ baseUrl, getToken: () => "test-token" });
+    const selected = {
+      ...session(),
+      catalogModels: [
+        {
+          id: "economy",
+          name: "Economy",
+          contextWindow: 16384,
+          maxOutputTokens: 16384,
+          toolNames: ["read_file"],
+        },
+      ],
+    };
+    await runTurn(selected, [{ type: "text", text: "Read note.txt." }], {
+      forge,
+      client: client([]),
+    });
+
+    expect(invocations[0]?.body.maxOutputTokens).toBe(16384);
+    expect(invocations[0]?.body.toolNames).toEqual(["read_file"]);
+  });
+
   it("maps a length finish reason to max_tokens", async () => {
     const forge = new ForgeClient({
       baseUrl,

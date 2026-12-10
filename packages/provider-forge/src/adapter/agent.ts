@@ -230,7 +230,14 @@ export class ForgeAcpAgent {
         defaultMaxOutputTokens: bootstrap.limits.defaultMaxOutputTokens,
       },
       modelId: catalog?.defaultModelId ?? "economy",
-      catalogModels: catalog?.models ?? null,
+      catalogModels:
+        catalog?.models.map((model) => ({
+          id: model.id,
+          name: model.name,
+          contextWindow: model.contextWindow,
+          maxOutputTokens: model.maxOutputTokens,
+          toolNames: model.capabilities.toolNames,
+        })) ?? null,
       catalogVersion: bootstrap.catalogVersion,
       workspaceRootId: uuidV5(cwd),
       active: null,

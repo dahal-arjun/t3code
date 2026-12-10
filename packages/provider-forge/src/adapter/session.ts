@@ -76,7 +76,13 @@ export interface Session {
   };
   modelId: string;
   /** Catalog models advertised as the `model` config option; null when the picker probe failed. */
-  catalogModels: ReadonlyArray<{ id: string; name: string; contextWindow: number }> | null;
+  catalogModels: ReadonlyArray<{
+    id: string;
+    name: string;
+    contextWindow: number;
+    maxOutputTokens: number;
+    toolNames: string[];
+  }> | null;
   catalogVersion: string;
   /** In-flight request id + abort handle, for session/cancel. */
   active: { requestId: string; abort(): void } | null;
@@ -187,6 +193,7 @@ async function runInvocation(
   },
 ): Promise<InvocationResult> {
   const { forge } = deps;
+  const selectedModel = session.catalogModels?.find((model) => model.id === session.modelId);
   const request: AgentInferenceRequest = {
     contractVersion: 1,
     localSessionId: session.id,
@@ -199,8 +206,8 @@ async function runInvocation(
     workspaceRootId: session.workspaceRootId,
     contextManifest: options.contextManifest,
     messages: options.messages,
-    toolNames: TOOL_NAMES_FOR_SESSION,
-    maxOutputTokens: session.limits.defaultMaxOutputTokens,
+    toolNames: selectedModel?.toolNames ?? TOOL_NAMES_FOR_SESSION,
+    maxOutputTokens: selectedModel?.maxOutputTokens ?? session.limits.defaultMaxOutputTokens,
   };
 
   const partialText = new Map<number, string>();
