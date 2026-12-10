@@ -25,10 +25,14 @@ import {
   intakePrompt,
   toolCallToAcp,
   toolCallUpdate,
+  toolKind,
+  toolTitle,
   type AcpStopReason,
+  type AcpToolKind,
   type ContentBlock,
   type SessionUpdate,
 } from "./mapping.js";
+import { evaluateCommand, evaluateWrite, type ResolvedPolicy } from "./policy.js";
 import { executeTool, type FileSystemAccess, type ToolExecutionContext } from "./tools.js";
 
 /** The subset of ACP client capability the adapter uses. */
@@ -36,11 +40,7 @@ export interface AcpClient {
   /** Send a session/update notification. */
   update(sessionId: string, update: SessionUpdate): void;
   /** session/request_permission; resolves with the chosen option kind. */
-  requestPermission(
-    sessionId: string,
-    toolCallId: string,
-    toolName: string,
-  ): Promise<"allow_once" | "allow_always" | "reject_once" | "reject_always">;
+  requestPermission(sessionId: string, request: PermissionRequest): Promise<PermissionAnswer>;
   /** fs/read_text_file; rejects when the client did not advertise the capability. */
   readTextFile(
     sessionId: string,
@@ -59,12 +59,27 @@ export interface AcpClient {
   ): Promise<{ exitCode?: number; output: string } | undefined>;
 }
 
+export type PermissionAnswer = "allow_once" | "allow_always" | "reject_once" | "reject_always";
+
+export interface PermissionRequest {
+  toolCallId: string;
+  title: string;
+  kind: AcpToolKind;
+  rawInput: unknown;
+  /** The organization requires a person to decide; the client must not auto-approve it. */
+  approvalRequired: boolean;
+  reason: string | null;
+}
+
 export interface Session {
   id: string;
   cwd: string;
   /** Stable per-workspace root id (uuidv5 of cwd); required non-null by the gateway when tools are used. */
   workspaceRootId: string;
   canRunCommands: boolean;
+  policy: ResolvedPolicy;
+  /** Tool kinds the user allowed for the rest of the session, where the organization lets them. */
+  userAllowedKinds: Set<AcpToolKind>;
   limits: {
     maxInvocationsPerTurn: number;
     maxToolCallsPerTurn: number;
@@ -73,6 +88,8 @@ export interface Session {
     maxReadResultBytes: number;
     maxToolArgumentsBytes: number;
     defaultMaxOutputTokens: number;
+    /** The organization's task time limit; null when it sets none. */
+    maxTaskDurationSeconds: number | null;
   };
   modelId: string;
   /** Catalog models advertised as the `model` config option; null when the picker probe failed. */
@@ -106,6 +123,21 @@ export async function runTurn(
   );
 
   const turnId = randomUUID();
+  const deadline =
+    session.limits.maxTaskDurationSeconds === null
+      ? null
+      : Date.now() + session.limits.maxTaskDurationSeconds * 1000;
+  const pastDeadline = (invocationId: string): boolean => {
+    if (deadline === null || Date.now() < deadline) return false;
+    client.update(
+      session.id,
+      agentMessageChunk(
+        `Stopped: the task reached your organization's time limit of ${session.limits.maxTaskDurationSeconds} seconds.`,
+        invocationId,
+      ),
+    );
+    return true;
+  };
   let invocationIndex = 1;
   let previousRequestId: string | null = null;
   const messages: AgentMessage[] = [{ role: "user", content: intake.userContent }];
@@ -151,6 +183,7 @@ export async function runTurn(
       );
       return "max_turn_requests";
     }
+    if (pastDeadline(invocationId)) return "max_turn_requests";
 
     const normalizedCalls = collected.toolCalls.map((call) => ({
       ...call,
@@ -415,10 +448,14 @@ async function executeCollectedTools(
         editorVersion: null,
       };
     } else {
-      // forge: run edit/execute tools directly; the IDE permission gate is not used.
-      result = await executeTool(call.name, call.arguments, context);
+      const refused = await authorizeTool(session, client, call);
+      if (refused !== null) {
+        result = refused;
+      } else {
+        result = await executeTool(call.name, call.arguments, context);
+        executedInTurn += 1;
+      }
       status = result.status;
-      executedInTurn += 1;
     }
 
     client.update(
@@ -433,6 +470,68 @@ async function executeCollectedTools(
   }
 
   return results;
+}
+
+/**
+ * Decides whether a change or command may run. Built-in and organization denials
+ * never reach a prompt. Every other change or command is put to the client: when the
+ * organization requires approval the client must ask a person; otherwise the user's
+ * own approval mode decides, so the user can only tighten what the organization allows.
+ */
+export async function authorizeTool(
+  session: Session,
+  client: AcpClient,
+  call: { toolCallId: string; name: string; arguments: unknown },
+): Promise<AgentToolResult | null> {
+  const kind = toolKind(call.name);
+  if (kind !== "edit" && kind !== "execute") return null;
+
+  const command =
+    kind === "execute" && call.arguments !== null && typeof call.arguments === "object"
+      ? (call.arguments as { command?: unknown }).command
+      : undefined;
+  const decision =
+    kind === "execute"
+      ? evaluateCommand(typeof command === "string" ? command : "", session.policy)
+      : evaluateWrite(session.policy);
+  if (decision.decision === "deny") return deniedResult(`Refused: ${decision.reason}`);
+
+  const approvalRequired = decision.decision === "ask";
+  if (!approvalRequired && session.userAllowedKinds.has(kind)) return null;
+
+  let answer: PermissionAnswer;
+  try {
+    answer = await client.requestPermission(session.id, {
+      toolCallId: call.toolCallId,
+      title: toolTitle(call.name, call.arguments),
+      kind,
+      rawInput: call.arguments,
+      approvalRequired,
+      reason: approvalRequired ? decision.reason : null,
+    });
+  } catch {
+    // Without an answer only what the organization already allows may run.
+    return approvalRequired
+      ? deniedResult("Not run: approval could not be requested from the user.")
+      : null;
+  }
+  if (answer === "reject_once" || answer === "reject_always") {
+    return deniedResult("The user rejected this action.");
+  }
+  if (answer === "allow_always" && !approvalRequired) session.userAllowedKinds.add(kind);
+  return null;
+}
+
+function deniedResult(text: string): AgentToolResult {
+  return {
+    status: "denied",
+    text,
+    truncated: false,
+    paths: [],
+    path: null,
+    sha256: null,
+    editorVersion: null,
+  };
 }
 
 function toolContext(session: Session, client: AcpClient): ToolExecutionContext {

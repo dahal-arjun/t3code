@@ -78,6 +78,20 @@ export interface AgentBudgetResponse {
   [key: string]: unknown;
 }
 
+/** The organization's agent policy, every value resolved by the gateway. */
+export interface AgentPolicy {
+  writeApproval?: "ask" | "allow" | "deny";
+  executeApproval?: "ask" | "allow" | "deny";
+  allowedModelIds?: string[];
+  maxInvocationsPerTask?: number;
+  maxToolCallsPerTask?: number;
+  maxTaskDurationSeconds?: number;
+  approvalTtlSeconds?: number;
+  commandDenyPatterns?: string[];
+  networkCommands?: "ask" | "deny";
+  allowedNetworkHosts?: string[];
+}
+
 export interface AgentBootstrapResponse {
   contractVersion: number;
   billingMode: string;
@@ -92,6 +106,8 @@ export interface AgentBootstrapResponse {
   limits: AgentLimits;
   memberBudget: AgentBudgetResponse;
   organizationBudget: AgentBudgetResponse;
+  /** Absent on gateways older than the policy endpoint; the adapter then uses the safe default. */
+  policy?: AgentPolicy | null;
 }
 
 // --- Inference request ---

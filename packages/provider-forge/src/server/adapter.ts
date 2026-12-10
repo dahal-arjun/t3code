@@ -16,6 +16,7 @@ import {
   type AcpAdapterV2RuntimeInput,
 } from "@t3tools/provider-acp/server/adapter";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
+import { acpPermissionDisposition } from "@t3tools/provider-acp/server/clientPolicy";
 import { makeAcpNativeLoggerFactory } from "@t3tools/provider-acp/server/nativeLogging";
 import {
   ProviderAdapterDriverCreateError,
@@ -67,7 +68,20 @@ function makeForgeAcpAdapterFlavor(options: ForgeAdapterV2Options): AcpAdapterV2
     driver: FORGE_PROVIDER,
     capabilities: ForgeProviderCapabilitiesV2,
     makeRuntime,
+    permissionDisposition: (policy, request) =>
+      forgeApprovalRequired(request._meta) ? "ask" : acpPermissionDisposition(policy, request),
   };
+}
+
+/** The organization requires a person to approve; T3's full-access mode must not answer for them. */
+export function forgeApprovalRequired(meta: unknown): boolean {
+  if (meta === null || typeof meta !== "object") return false;
+  const forge = (meta as { forge?: unknown }).forge;
+  return (
+    forge !== null &&
+    typeof forge === "object" &&
+    (forge as { approvalRequired?: unknown }).approvalRequired === true
+  );
 }
 
 export const makeForgeAdapterV2 = Effect.fn("ForgeProvider.makeForgeAdapterV2")(function* (

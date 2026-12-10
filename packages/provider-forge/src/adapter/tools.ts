@@ -36,6 +36,19 @@ export interface ToolExecutionContext {
   ) => Promise<{ exitCode?: number; output: string } | undefined>;
 }
 
+// The adapter's own environment carries the Forge token broker and T3's internals.
+// A command must not see them: any prompt-injected command could ask the broker for
+// the user's access token.
+const HiddenEnvironmentKey = /^(FORGE_|T3CODE_|ELECTRON_|VITE_)/i;
+
+export function commandEnvironment(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const result: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(environment)) {
+    if (!HiddenEnvironmentKey.test(key)) result[key] = value;
+  }
+  return result;
+}
+
 const MaxSearchResults = 50;
 const MaxListFilesResults = 10;
 const MaxCommandTimeoutSeconds = 120;
@@ -485,7 +498,13 @@ async function runCommandTool(
   const shell = process.platform === "win32" ? "cmd" : "/bin/sh";
   const shellArgs = process.platform === "win32" ? ["/c", parsed.command] : ["-c", parsed.command];
   return new Promise<AgentToolResult>((resolve) => {
-    const child = spawn(shell, shellArgs, { cwd: workdir, windowsHide: true });
+    // Own process group, so a timeout ends the whole tree, not just the shell.
+    const child = spawn(shell, shellArgs, {
+      cwd: workdir,
+      env: commandEnvironment(process.env),
+      detached: process.platform !== "win32",
+      windowsHide: true,
+    });
     let output = "";
     let truncated = false;
     const capture = (chunk: Buffer | string): void => {
@@ -502,7 +521,7 @@ async function runCommandTool(
     child.stdout.on("data", capture);
     child.stderr.on("data", capture);
 
-    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutSeconds * 1000);
+    const timer = setTimeout(() => killTree(child), timeoutSeconds * 1000);
     child.on("error", (exception) => {
       clearTimeout(timer);
       resolve(failure("unavailable", `Could not start command: ${messageOf(exception)}`));
@@ -526,6 +545,18 @@ async function runCommandTool(
 
 // --- Helpers ---
 
+function killTree(child: ReturnType<typeof spawn>): void {
+  if (process.platform !== "win32" && child.pid !== undefined) {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+      return;
+    } catch {
+      // The group is already gone; fall through to the direct kill.
+    }
+  }
+  child.kill("SIGKILL");
+}
+
 function isValidPath(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
 }
@@ -536,7 +567,11 @@ function messageOf(exception: unknown): string {
 
 async function gitCapture(cwd: string, args: string[]): Promise<string> {
   return new Promise<string>((resolve, reject) => {
-    const child = spawn("git", args, { cwd, windowsHide: true });
+    const child = spawn("git", args, {
+      cwd,
+      env: commandEnvironment(process.env),
+      windowsHide: true,
+    });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (chunk) => (stdout += chunk));

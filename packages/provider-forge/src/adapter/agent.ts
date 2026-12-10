@@ -15,6 +15,7 @@ import { makeTokenSource, type TokenSource } from "./auth.js";
 import type { AgentBootstrapResponse, AgentCatalogResponse } from "./contracts.js";
 import { ForgeApiError, ForgeClient } from "./forge.js";
 import { uuidV5 } from "./ids.js";
+import { resolvePolicy } from "./policy.js";
 import type { ContentBlock } from "./mapping.js";
 import { cancelActiveTurn, runTurn, type AcpClient, type Session } from "./session.js";
 
@@ -216,14 +217,25 @@ export class ForgeAcpAgent {
       // Model picker is best-effort; the bootstrap catalog version still gates requests.
     }
 
+    const policy = resolvePolicy(bootstrap.policy);
     const session: Session = {
       id: randomUUID(),
       cwd,
-      // forge: command execution is not gated by the gateway/org policy.
+      // Commands are gated per call by the organization policy (see authorizeTool).
       canRunCommands: true,
+      policy,
+      userAllowedKinds: new Set(),
       limits: {
-        maxInvocationsPerTurn: bootstrap.limits.maxInvocationsPerTurn,
-        maxToolCallsPerTurn: bootstrap.limits.maxToolCallsPerTurn,
+        // A turn is one task; the organization's per-task caps only tighten the gateway's.
+        maxInvocationsPerTurn: tighter(
+          bootstrap.limits.maxInvocationsPerTurn,
+          policy.maxInvocationsPerTask,
+        ),
+        maxToolCallsPerTurn: tighter(
+          bootstrap.limits.maxToolCallsPerTurn,
+          policy.maxToolCallsPerTask,
+        ),
+        maxTaskDurationSeconds: policy.maxTaskDurationSeconds,
         maxContextFiles: bootstrap.limits.maxContextFiles,
         maxContextBytes: bootstrap.limits.maxContextBytes,
         maxReadResultBytes: bootstrap.limits.maxReadResultBytes,
@@ -283,10 +295,7 @@ export class ForgeAcpAgent {
     }
     const configId = params.configId;
     const value = params.value;
-    if (
-      typeof configId !== "string" ||
-      (typeof value !== "string" && typeof value !== "boolean")
-    ) {
+    if (typeof configId !== "string" || (typeof value !== "string" && typeof value !== "boolean")) {
       this.replyError(
         id,
         ErrorCodes.invalidParams,
@@ -355,17 +364,34 @@ export class ForgeAcpAgent {
       update: (sessionId, update) => {
         this.notify("session/update", { sessionId, update });
       },
-      requestPermission: (sessionId, toolCallId, _toolName) =>
-        this.requestToClient<{ optionId: string }>("session/request_permission", {
-          sessionId,
-          toolCall: { toolCallId },
-          options: [
-            { optionId: "allow_once", name: "Allow once", kind: "allow_once" },
-            { optionId: "reject_once", name: "Reject", kind: "reject_once" },
-          ],
-        })
+      requestPermission: (sessionId, request) =>
+        this.requestToClient<{ outcome?: { outcome?: string; optionId?: string } }>(
+          "session/request_permission",
+          {
+            sessionId,
+            toolCall: {
+              toolCallId: request.toolCallId,
+              title: request.title,
+              kind: request.kind,
+              status: "pending",
+              rawInput: request.rawInput as Json,
+            },
+            options: [
+              { optionId: "allow_once", name: "Allow once", kind: "allow_once" },
+              ...(request.approvalRequired
+                ? []
+                : [{ optionId: "allow_always", name: "Always allow", kind: "allow_always" }]),
+              { optionId: "reject_once", name: "Reject", kind: "reject_once" },
+            ],
+            _meta: {
+              forge: { approvalRequired: request.approvalRequired, reason: request.reason },
+            },
+          },
+        )
           .then((response) => {
-            const optionId = response?.optionId;
+            // ACP answers { outcome: { outcome: "selected", optionId } }; "cancelled" rejects.
+            const optionId =
+              response?.outcome?.outcome === "selected" ? response.outcome.optionId : undefined;
             if (
               optionId === "allow_once" ||
               optionId === "allow_always" ||
@@ -494,4 +520,9 @@ export class AcpError extends Error {
 
 function messageOf(exception: unknown): string {
   return exception instanceof Error ? exception.message : String(exception);
+}
+
+/** The smaller of the gateway's cap and the organization's, when it sets one. */
+function tighter(gatewayLimit: number, policyLimit: number | null): number {
+  return policyLimit === null ? gatewayLimit : Math.min(gatewayLimit, policyLimit);
 }

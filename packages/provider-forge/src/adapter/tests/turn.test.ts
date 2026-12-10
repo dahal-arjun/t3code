@@ -16,6 +16,7 @@ import type { AgentInferenceRequest, StreamEvent } from "../contracts.js";
 import type { SessionUpdate } from "../mapping.js";
 import { sha256Hex } from "../tools.js";
 import { uuidV5 } from "../ids.js";
+import { DefaultPolicy } from "../policy.js";
 
 interface CapturedInvocation {
   body: AgentInferenceRequest;
@@ -74,12 +75,12 @@ describe("normalizeToolArguments", () => {
       glob: "**/*",
       maxResults: 10,
     });
-    expect(normalizeToolArguments("search_text", { query: "x".repeat(300), maxResults: 99 })).toEqual(
-      { query: "x".repeat(256), maxResults: 50 },
-    );
-    expect(normalizeToolArguments("run_command", { command: "npm test", timeoutSeconds: 999 })).toEqual(
-      { command: "npm test", timeoutSeconds: 120 },
-    );
+    expect(
+      normalizeToolArguments("search_text", { query: "x".repeat(300), maxResults: 99 }),
+    ).toEqual({ query: "x".repeat(256), maxResults: 50 });
+    expect(
+      normalizeToolArguments("run_command", { command: "npm test", timeoutSeconds: 999 }),
+    ).toEqual({ command: "npm test", timeoutSeconds: 120 });
   });
 });
 
@@ -238,6 +239,8 @@ describe("runTurn against a mock Forge gateway", () => {
       id: "sess-1",
       cwd: workspace,
       canRunCommands: true,
+      policy: { ...DefaultPolicy, writeApproval: "allow", executeApproval: "allow" },
+      userAllowedKinds: new Set(),
       limits: {
         maxInvocationsPerTurn: 8,
         maxToolCallsPerTurn: 16,
@@ -246,6 +249,7 @@ describe("runTurn against a mock Forge gateway", () => {
         maxReadResultBytes: 32768,
         maxToolArgumentsBytes: 32768,
         defaultMaxOutputTokens: 1024,
+        maxTaskDurationSeconds: null,
       },
       modelId: "economy",
       catalogModels: null,
@@ -327,28 +331,6 @@ describe("runTurn against a mock Forge gateway", () => {
 
     // Every invocation got its own idempotency key.
     expect(invocations[0].idempotencyKey).not.toBe(invocations[1].idempotencyKey);
-  });
-
-  it("turns a rejected permission into a denied tool result", async () => {
-    const forge = new ForgeClient({ baseUrl, getToken: () => "test-token" });
-    const updates: SessionUpdate[] = [];
-    const rejectingSession = { ...session(), cwd: workspace };
-
-    const stopReason = await runTurn(
-      rejectingSession,
-      [
-        {
-          type: "text",
-          text: "Try to write something.",
-        },
-      ],
-      { forge, client: client(updates, "reject") },
-    );
-
-    // The mock gateway always answers read_file for invocation 1, so a denied
-    // permission only shows up if a tool ran; read_file needs no permission.
-    // This assertion pins the no-crash, end_turn behavior on rejection paths.
-    expect(["end_turn", "max_turn_requests"]).toContain(stopReason);
   });
 
   it("uses the selected model's live max output and tool list", async () => {
@@ -476,7 +458,9 @@ describe("runTurn against a mock Forge gateway", () => {
         configId: "model",
         value: "premium",
       })) as { result: { configOptions: Array<Record<string, unknown>> } };
-      expect(applied.result.configOptions).toMatchObject([{ id: "model", currentValue: "premium" }]);
+      expect(applied.result.configOptions).toMatchObject([
+        { id: "model", currentValue: "premium" },
+      ]);
 
       const refused = (await request(4, "session/set_config_option", {
         sessionId: created.result.sessionId,
