@@ -12,6 +12,8 @@ import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import { fallbackTextGenerationModelSelection } from "@t3tools/shared/serverSettings";
 import * as ServerSettings from "../serverSettings.ts";
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
+import { sanitizeThreadTitle } from "@t3tools/provider-core/server/textGenerationUtils";
+import { formatGeneratedBranchName } from "@t3tools/shared/git";
 import { TextGenerationError } from "@t3tools/contracts";
 
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
@@ -70,6 +72,20 @@ const resolveInstance = (
 // Review guides investigate the checkout read-only; the other drivers reject that request.
 const INVESTIGATING_DRIVERS = new Set(["codex", "claudeAgent"]);
 
+// D8: no background LLM for this build. Use the first prompt line as the title.
+function firstPromptLine(message: string): string {
+  for (const line of message.split(/\r?\n/)) {
+    const text = line.replace(/^(?:USER|ASSISTANT):\s*/u, "").trim();
+    if (text.length > 0) return text;
+  }
+  return "";
+}
+
+function nonLlmThreadTitle(message: string): string {
+  const text = firstPromptLine(message);
+  return text.length > 0 ? sanitizeThreadTitle(text) : "New thread";
+}
+
 /** @public */
 export const make = Effect.gen(function* () {
   const registry = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
@@ -85,6 +101,7 @@ export const make = Effect.gen(function* () {
       service: ProviderTextGeneration,
       modelSelection: ModelSelection,
     ) => Effect.Effect<A, TextGenerationError>,
+    nonLlmFallback?: Effect.Effect<A, TextGenerationError>,
   ) {
     const textGenerator = yield* textGenerators.runner(selection.instanceId);
     // A review guide reaches a text generator only through a fallback; it needs an agent instead.
@@ -105,6 +122,12 @@ export const make = Effect.gen(function* () {
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const selected = snapshots.find((provider) => provider.instanceId === selection.instanceId);
     const selectedDisabled = selected?.enabled === false;
+    const selectedCannotGenerateText =
+      selected !== undefined &&
+      selected.enabled === true &&
+      (!isProviderTextGenerationCapable(selected) ||
+        selected.models.find((model) => model.slug === selection.model)?.supportsTextGeneration ===
+          false);
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
       textGeneratorCannotRun ||
@@ -150,7 +173,12 @@ export const make = Effect.gen(function* () {
           { defaultModelSelection: settings.defaultModelSelection },
         );
       // Another instance first; the rejected instance's other models only when none qualifies.
-      selection = fallbackWhere(false) ?? fallbackWhere(true) ?? selection;
+      const fallbackSelection = fallbackWhere(false) ?? fallbackWhere(true) ?? undefined;
+      if (fallbackSelection !== undefined) {
+        selection = fallbackSelection;
+      } else if (nonLlmFallback !== undefined && selectedCannotGenerateText) {
+        return yield* nonLlmFallback;
+      }
     }
     if (textGeneratorCannotRun && selection.instanceId === textGeneratorId) {
       return yield* new TextGenerationError({
@@ -180,6 +208,7 @@ export const make = Effect.gen(function* () {
         input.modelSelection,
         input.projectId,
         (service, modelSelection) => service.generateCommitMessage({ ...input, modelSelection }),
+        Effect.succeed({ subject: "Update project files", body: "" }),
       );
     }),
     generatePrContent: Effect.fn("TextGeneration.generatePrContent")(function (input) {
@@ -188,6 +217,7 @@ export const make = Effect.gen(function* () {
         input.modelSelection,
         input.projectId,
         (service, modelSelection) => service.generatePrContent({ ...input, modelSelection }),
+        Effect.succeed({ title: "Update project changes", body: "" }),
       );
     }),
     generateBranchName: Effect.fn("TextGeneration.generateBranchName")(function (input) {
@@ -196,6 +226,9 @@ export const make = Effect.gen(function* () {
         input.modelSelection,
         input.projectId,
         (service, modelSelection) => service.generateBranchName({ ...input, modelSelection }),
+        Effect.succeed({
+          branch: formatGeneratedBranchName(firstPromptLine(input.message) || "update", input.naming),
+        }),
       );
     }),
     generateReviewGuide: Effect.fn("TextGeneration.generateReviewGuide")(function (input) {
@@ -238,6 +271,7 @@ export const make = Effect.gen(function* () {
               modelSelection,
             });
           }),
+        Effect.succeed({ title: nonLlmThreadTitle(input.message) }),
       );
     }),
   });

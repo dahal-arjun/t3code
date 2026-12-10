@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
+import * as Effect from "effect/Effect";
 
-import { gatewayCatalogToProviderModels } from "./status.ts";
+import { buildInitialForgeProviderSnapshot, gatewayCatalogToProviderModels } from "./status.ts";
+
+describe("Forge provider snapshot", () => {
+  it("declares that background text generation is unsupported", async () => {
+    const snapshot = await Effect.runPromise(
+      buildInitialForgeProviderSnapshot({ enabled: true }),
+    );
+    expect(snapshot.supportsTextGeneration).toBe(false);
+  });
+});
 
 const catalog = {
   defaultModelId: "economy",

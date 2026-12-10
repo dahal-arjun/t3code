@@ -157,20 +157,23 @@ export const buildInitialForgeProviderSnapshot = Effect.fn(
   "ForgeProvider.buildInitialForgeProviderSnapshot",
 )(function* (settings: ForgeSettings): Effect.fn.Return<ServerProviderDraft> {
   const now = yield* DateTime.now;
-  return buildServerProvider({
-    driver: FORGE_PROVIDER,
-    presentation: FORGE_PRESENTATION,
-    enabled: settings.enabled,
-    checkedAt: DateTime.formatIso(now),
-    models: [],
-    probe: {
-      installed: true,
-      version: null,
-      status: "warning",
-      auth: { status: "unknown" },
-      message: "Checking the bundled Forge agent...",
-    },
-  });
+  return {
+    ...buildServerProvider({
+      driver: FORGE_PROVIDER,
+      presentation: FORGE_PRESENTATION,
+      enabled: settings.enabled,
+      checkedAt: DateTime.formatIso(now),
+      models: [],
+      probe: {
+        installed: true,
+        version: null,
+        status: "warning",
+        auth: { status: "unknown" },
+        message: "Checking the bundled Forge agent...",
+      },
+    }),
+    supportsTextGeneration: false,
+  };
 });
 
 export function checkForgeProviderStatus(
@@ -199,19 +202,22 @@ export function checkForgeProviderStatus(
           ? undefined
           : `Forge catalog is unavailable: ${probe.error}`;
     const now = yield* DateTime.now;
-    return buildServerProvider({
-      driver: FORGE_PROVIDER,
-      presentation: FORGE_PRESENTATION,
-      enabled: settings.enabled,
-      checkedAt: DateTime.formatIso(now),
-      models: probe.models,
-      probe: {
-        installed: entryExists,
-        version: null,
-        status: !entryExists || !hasCredential || probe.error !== undefined ? "warning" : "ready",
-        auth: { status: hasCredential ? "authenticated" : "unknown" },
-        ...(message === undefined ? {} : { message }),
-      },
-    });
+    return {
+      ...buildServerProvider({
+        driver: FORGE_PROVIDER,
+        presentation: FORGE_PRESENTATION,
+        enabled: settings.enabled,
+        checkedAt: DateTime.formatIso(now),
+        models: probe.models,
+        probe: {
+          installed: entryExists,
+          version: null,
+          status: !entryExists || !hasCredential || probe.error !== undefined ? "warning" : "ready",
+          auth: { status: hasCredential ? "authenticated" : "unknown" },
+          ...(message === undefined ? {} : { message }),
+        },
+      }),
+      supportsTextGeneration: false,
+    };
   });
 }

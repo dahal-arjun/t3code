@@ -648,6 +648,91 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
 );
 
 it.effect(
+  "a Forge-only title uses the first prompt line instead of the unsupported generator",
+  () =>
+    Effect.gen(function* () {
+      const forge = ProviderInstanceId.make("forge");
+      const driver = ProviderDriverKind.make("forge");
+      const selection = createModelSelection(forge, "economy");
+      const snapshot: ServerProvider = {
+        instanceId: forge,
+        driver,
+        enabled: true,
+        installed: true,
+        status: "ready",
+        auth: { status: "authenticated" },
+        version: null,
+        checkedAt: "1970-01-01T00:00:00Z",
+        supportsTextGeneration: false,
+        models: [],
+        slashCommands: [],
+        skills: [],
+      };
+      const instance = {
+        instanceId: forge,
+        driverKind: driver,
+        continuationIdentity: { driverKind: driver, continuationKey: forge },
+        displayName: undefined,
+        enabled: true,
+        snapshot: { getSnapshot: Effect.succeed(snapshot) } as ProviderInstance["snapshot"],
+        orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
+        textGeneration: TextGeneration.TextGeneration.of({
+          generateCommitMessage: () => Effect.die("unused"),
+          generatePrContent: () => Effect.die("unused"),
+          generateBranchName: () => Effect.die("unused"),
+          generateThreadTitle: () => Effect.die("unsupported text generation must not be called"),
+          generateTranscriptionPostProcessing: () => Effect.die("unused"),
+          generateReviewGuide: () => Effect.die("unused"),
+        }),
+      } satisfies ProviderInstance;
+      const service = yield* TextGeneration.make.pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
+              listInstances: Effect.succeed([instance]),
+              getInstance: (id) => Effect.succeed(id === forge ? instance : undefined),
+            }),
+            ServerSettings.layerTest({ defaultModelSelection: selection }),
+            Layer.mock(TextGenerators.TextGenerators)({ runner: () => Effect.undefined }),
+            Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
+              resolveLink: () => Effect.die("unused"),
+            }),
+            ProviderInstallationGate.layer,
+          ),
+        ),
+      );
+
+      const result = yield* service.generateThreadTitle({
+        cwd: "/tmp",
+        message: "fix the login redirect loop\n\nPlease also add a test",
+        modelSelection: selection,
+        projectId: null,
+      });
+
+      expect(result).toEqual({ title: "fix the login redirect loop" });
+
+      const commit = yield* service.generateCommitMessage({
+        cwd: "/tmp",
+        branch: null,
+        stagedSummary: "",
+        stagedPatch: "",
+        modelSelection: selection,
+        projectId: null,
+      });
+      expect(commit).toEqual({ subject: "Update project files", body: "" });
+
+      const branch = yield* service.generateBranchName({
+        cwd: "/tmp",
+        message: "Fix the login redirect loop",
+        naming: { mode: "static", prefix: "t3", instructions: "" },
+        modelSelection: selection,
+        projectId: null,
+      });
+      expect(branch.branch).toBe("t3/fix-the-login-redirect-loop");
+    }),
+);
+
+it.effect(
   "a review guide aimed at a text generator falls back to an agent that can read the checkout",
   () =>
     Effect.gen(function* () {
