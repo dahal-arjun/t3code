@@ -432,6 +432,7 @@ function toolContext(session: Session, client: AcpClient): ToolExecutionContext 
     limits: {
       maxReadResultBytes: session.limits.maxReadResultBytes,
       maxToolArgumentsBytes: session.limits.maxToolArgumentsBytes,
+      maxContextFiles: session.limits.maxContextFiles,
     },
     runInTerminal: client.runInTerminal
       ? (command, cwd, timeoutSeconds) =>

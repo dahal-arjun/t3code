@@ -26,6 +26,7 @@ export interface ToolExecutionContext {
   limits: {
     maxReadResultBytes: number;
     maxToolArgumentsBytes: number;
+    maxContextFiles: number;
   };
   /** ACP terminal/create when the client advertises it; undefined → local spawn. */
   runInTerminal?: (
@@ -376,11 +377,15 @@ async function searchTextTool(
   } catch (exception) {
     return failure("unavailable", `Search failed: ${messageOf(exception)}`);
   }
+  const boundedPaths = capPaths(
+    results.map((line) => line.split(":")[0]),
+    context.limits.maxContextFiles,
+  );
   return {
     status: "success",
     text: results.length === 0 ? "No matches." : results.join("\n"),
-    truncated: false,
-    paths: [...new Set(results.map((line) => line.split(":")[0]))],
+    truncated: boundedPaths.truncated,
+    paths: boundedPaths.paths,
     path: null,
     sha256: null,
     editorVersion: null,
@@ -400,7 +405,23 @@ async function gitChangedFilesTool(context: ToolExecutionContext): Promise<Agent
     .split("\n")
     .filter((line) => line.trim() !== "")
     .map((line) => line.slice(3).trim());
-  return { ...result, text: paths.join("\n") || "No changes.", paths };
+  const boundedPaths = capPaths(paths, context.limits.maxContextFiles);
+  return {
+    ...result,
+    text: paths.join("\n") || "No changes.",
+    truncated: result.truncated || boundedPaths.truncated,
+    paths: boundedPaths.paths,
+  };
+}
+
+// The gateway rejects a tool result whose path count exceeds MaxContextFiles.
+function capPaths(
+  paths: readonly string[],
+  maxContextFiles: number,
+): { paths: string[]; truncated: boolean } {
+  const unique = [...new Set(paths)];
+  const limit = Math.max(0, Math.floor(maxContextFiles));
+  return { paths: unique.slice(0, limit), truncated: unique.length > limit };
 }
 
 async function gitTool(gitArgs: string[], context: ToolExecutionContext): Promise<AgentToolResult> {

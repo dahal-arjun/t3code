@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 
+import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -30,7 +31,7 @@ function context(cwd: string): ToolExecutionContext {
       },
     },
     canRunCommands: true,
-    limits: { maxReadResultBytes: 32768, maxToolArgumentsBytes: 32768 },
+    limits: { maxReadResultBytes: 32768, maxToolArgumentsBytes: 32768, maxContextFiles: 10 },
   };
 }
 
@@ -164,6 +165,26 @@ describe("executeTool", () => {
     const result = await executeTool("search_text", { query: "console.log" }, context(cwd));
     expect(result.status).toBe("success");
     expect(result.text).toBe("src/app.ts:2: console.log(value);");
+  });
+
+  it("caps search and git paths at the gateway's maxContextFiles", async () => {
+    const cwd = await createWorkspace();
+    for (let index = 0; index < 12; index++) {
+      await writeFile(path.join(cwd, "src", `match-${index}.ts`), "needle\n", "utf8");
+    }
+    const search = await executeTool("search_text", { query: "needle" }, context(cwd));
+    expect(search.status).toBe("success");
+    expect(search.paths).toHaveLength(10);
+    expect(search.truncated).toBe(true);
+
+    execFileSync("git", ["init", "--quiet"], { cwd });
+    for (let index = 0; index < 12; index++) {
+      await writeFile(path.join(cwd, `changed-${index}.txt`), "x\n", "utf8");
+    }
+    const changed = await executeTool("git_changed_files", {}, context(cwd));
+    expect(changed.status).toBe("success");
+    expect(changed.paths).toHaveLength(10);
+    expect(changed.truncated).toBe(true);
   });
 
   it("get_diagnostics returns an empty success (v1)", async () => {
