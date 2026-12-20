@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
+import { compactToolOutputs, recordExchange } from "./context.js";
 import type {
   AgentContextEntry,
   AgentInferenceRequest,
@@ -109,6 +110,8 @@ export interface Session {
   /** The effort the user picked for the current model; null uses the model's default. */
   reasoningEffort: string | null;
   catalogVersion: string;
+  /** Earlier exchanges of this session, resent in short form at the start of each turn. */
+  history?: AgentMessage[];
   /** In-flight request id + abort handle, for session/cancel. */
   active: { requestId: string; abort(): void } | null;
 }
@@ -148,7 +151,8 @@ export async function runTurn(
   };
   let invocationIndex = 1;
   let previousRequestId: string | null = null;
-  const messages: AgentMessage[] = [{ role: "user", content: intake.userContent }];
+  const history = session.history ?? [];
+  let messages: AgentMessage[] = [...history, { role: "user", content: intake.userContent }];
 
   for (;;) {
     const invocationId = randomUUID();
@@ -176,7 +180,10 @@ export async function runTurn(
     }
 
     const terminal = collected.finishReason;
-    if (terminal === "stop") return "end_turn";
+    if (terminal === "stop") {
+      session.history = recordExchange(history, intake.userContent, collected.assistantContent);
+      return "end_turn";
+    }
     if (terminal === "length") return "max_tokens";
     if (terminal !== "tool_calls") return "end_turn"; // unreachable; guarded by runInvocation
 
@@ -210,6 +217,7 @@ export async function runTurn(
       },
       ...toolMessages,
     );
+    messages = compactToolOutputs(messages);
     previousRequestId = collected.requestId;
     invocationIndex += 1;
   }

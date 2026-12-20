@@ -8,7 +8,8 @@ export const ClientToolPrefix = "mcp__";
 // Gateway bounds (AgentTools.cs); a tool over them is left out rather than failing the request.
 const MaxClientTools = 32;
 const MaxClientToolNameLength = 64;
-const MaxDescriptionLength = 1024;
+// Tool definitions are resent on every invocation; a short description is enough to pick a tool.
+const MaxDescriptionLength = 300;
 const MaxSchemaBytes = 8192;
 const ProtocolVersion = "2025-06-18";
 const RequestTimeoutMs = 30_000;
@@ -259,7 +260,9 @@ export class McpToolset {
     if (tools.length > MaxClientTools) {
       log(`MCP: offering the first ${MaxClientTools} of ${tools.length} tools`);
     }
-    return new McpToolset(clients, tools.slice(0, MaxClientTools));
+    // Sorted so the tool list, and with it the cached request prefix, is identical on every call.
+    const kept = tools.slice(0, MaxClientTools);
+    return new McpToolset(clients, kept.sort((a, b) => a.qualifiedName.localeCompare(b.qualifiedName)));
   }
 
   find(qualifiedName: string): McpTool | undefined {

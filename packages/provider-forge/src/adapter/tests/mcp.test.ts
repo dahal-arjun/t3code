@@ -103,12 +103,12 @@ describe("McpToolset", () => {
     );
 
     expect(toolset.tools.map((tool) => tool.qualifiedName)).toEqual([
+      "mcp__t3-code__preview_click",
       "mcp__t3-code__preview_open",
       "mcp__t3-code__preview_status",
-      "mcp__t3-code__preview_click",
     ]);
     expect(toolset.find("mcp__t3-code__preview_status")?.readOnly).toBe(true);
-    expect(toolset.declarations()[0]).toEqual({
+    expect(toolset.declarations()[1]).toEqual({
       name: "mcp__t3-code__preview_open",
       description: "Open a preview tab.",
       inputSchema: { type: "object", properties: { url: { type: "string" } } },
