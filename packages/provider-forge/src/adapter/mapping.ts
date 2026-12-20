@@ -79,11 +79,24 @@ export function requiresPermission(kind: AcpToolKind): boolean {
   return kind === "edit" || kind === "execute";
 }
 
+/** The MCP server T3 itself serves (preview browser and friends). */
+const EditorMcpServer = "t3-code";
+
+/** preview_open → "Preview open". */
+function humanizeToolName(tool: string): string {
+  const words = tool.replace(/[_-]+/g, " ").trim();
+  return words.length === 0 ? tool : words[0]!.toUpperCase() + words.slice(1);
+}
+
 export function toolTitle(name: string, args: unknown): string {
   const mcp = /^mcp__(.+?)__(.+)$/.exec(name);
   if (mcp) {
+    const [, server = "", tool = ""] = mcp;
+    const action = humanizeToolName(tool);
     const target = firstArgumentValue(args, ["url", "target", "selector"]);
-    return target ? `${mcp[2]} ${target.slice(0, 80)}` : `${mcp[2]} (${mcp[1]})`;
+    if (target) return `${action} ${target.slice(0, 80)}`;
+    // The editor's own tools (its preview browser) are part of Forge, so they carry no server name.
+    return server === EditorMcpServer ? action : `${action} (${server})`;
   }
   const primary = firstArgumentValue(args, ["path", "query", "glob", "command"]);
   const shortened =

@@ -22,6 +22,14 @@ describe("toolKind", () => {
 });
 
 describe("toolTitle", () => {
+  it("names editor MCP tools readably, without the editor's server name", () => {
+    expect(toolTitle("mcp__t3-code__preview_open", {})).toBe("Preview open");
+    expect(toolTitle("mcp__t3-code__preview_open", { url: "http://localhost:5173" })).toBe(
+      "Preview open http://localhost:5173",
+    );
+    expect(toolTitle("mcp__docs__search_pages", {})).toBe("Search pages (docs)");
+  });
+
   it("builds human titles from the primary argument", () => {
     expect(toolTitle("edit_file", { path: "src/app.ts", oldText: "a", newText: "b" })).toBe(
       "Editing src/app.ts",
