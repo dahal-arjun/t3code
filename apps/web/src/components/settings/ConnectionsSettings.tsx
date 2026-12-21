@@ -1569,7 +1569,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 <AlertDialogDescription>
                   {pendingDesktopServerExposureMode === "network-accessible"
                     ? gt`Let your other devices connect to Forge over the network. Pair devices to give them access. Forge will restart.`
-                    : gt`Devices connected over your local network will disconnect. Existing tunnels, such as T3 Connect or Tailscale HTTPS, keep working. Forge will restart.`}
+                    : gt`Devices connected over your local network will disconnect. Existing tunnels, such as Tailscale HTTPS, keep working. Forge will restart.`}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

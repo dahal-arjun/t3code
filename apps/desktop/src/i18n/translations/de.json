@@ -1,6 +1,6 @@
 {
   "fabfc2968da22285": "Forge konnte nicht gestartet werden",
-  "eb7a98801da6a8d7": "Dieses T3-Home ist nicht verfügbar",
+  "324fafbc6dc64842": "Dieses Forge-Home ist nicht verfügbar",
   "0d4569fb5cff90e0": "Nach einer neueren Version wird gesucht…",
   "be924a534cb8ecc5": [
     "Version ",
@@ -41,38 +41,38 @@
   "afa6d16b1ff1db7a": "Forge verwendet für diesen Start das Windows-Backend und versucht es beim nächsten App-Start erneut mit WSL.",
   "1d2cdba7f33a334f": "Das WSL-Backend konnte nicht starten",
   "f5af03bc239ca650": "Es wird auf das Windows-Backend ausgewichen, damit Forge sich öffnen kann. Aktiviere das WSL-Backend unter Einstellungen > Freigabe & Zugriff wieder, sobald die WSL-Distribution repariert ist.",
-  "28d20da953df80d7": "Ein anderer T3-Code-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `t3 update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `t3 service uninstall` aus und installiere ihn optional mit `t3 service install` aus einer aktuellen CLI neu. Verwende `npx t3@latest`, wenn `t3` fehlt oder veraltet ist, und übergib jedem Befehl `--base-dir` mit dem T3-Home des Dienstes. Öffne Forge dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln.",
-  "4a150c36cdd06660": [
-    "Der T3-Code-Hintergrunddienst verwendet dieses T3-Home (PID ",
+  "bc0f4b7607011b44": "Ein anderer Forge-Code-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `t3 update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `t3 service uninstall` aus und installiere ihn optional mit `t3 service install` aus einer aktuellen CLI neu. Verwende `npx t3@latest`, wenn `t3` fehlt oder veraltet ist, und übergib jedem Befehl `--base-dir` mit dem Forge-Home des Dienstes. Öffne Forge dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln.",
+  "18f43eafe845272d": [
+    "Der Forge-Code-Hintergrunddienst verwendet dieses Forge-Home (PID ",
     ["pid"],
     ", Port ",
     ["port"],
     ", Version ",
     ["version"],
-    "). Stoppe ihn mit `t3 service uninstall` und übergib dabei `--base-dir` mit diesem T3-Home, und öffne Forge dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+    "). Stoppe ihn mit `t3 service uninstall` und übergib dabei `--base-dir` mit diesem Forge-Home, und öffne Forge dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
-  "3c78f23adde059e6": [
-    "Der T3-Code-Hintergrunddienst verwendet dieses T3-Home (PID ",
+  "da95054f08e5ed4d": [
+    "Der Forge-Code-Hintergrunddienst verwendet dieses Forge-Home (PID ",
     ["pid"],
     ", Port ",
     ["port"],
-    "). Stoppe ihn mit `t3 service uninstall` und übergib dabei `--base-dir` mit diesem T3-Home, und öffne Forge dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+    "). Stoppe ihn mit `t3 service uninstall` und übergib dabei `--base-dir` mit diesem Forge-Home, und öffne Forge dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
-  "55d229431a43ee8b": [
-    "Ein anderer T3-Code-Server (zum Beispiel `t3 serve` oder einer, der über SSH gestartet wurde) verwendet dieses T3-Home (PID ",
+  "2bdf0ff43b87a521": [
+    "Ein anderer Forge-Code-Server (zum Beispiel `t3 serve` oder einer, der über SSH gestartet wurde) verwendet dieses Forge-Home (PID ",
     ["pid"],
     ", Port ",
     ["port"],
     ", Version ",
     ["version"],
-    "). Wenn eine T3-Code-App auf einem anderen Rechner ihn über SSH gestartet hat, startet diese App ihn neu: Entferne oder trenne dort diese SSH-Umgebung oder beende diese App. Stoppe dann den Server und öffne Forge erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+    "). Wenn eine Forge-Code-App auf einem anderen Rechner ihn über SSH gestartet hat, startet diese App ihn neu: Entferne oder trenne dort diese SSH-Umgebung oder beende diese App. Stoppe dann den Server und öffne Forge erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
-  "a2115b2c3b03065c": [
-    "Ein anderer T3-Code-Server (zum Beispiel `t3 serve` oder einer, der über SSH gestartet wurde) verwendet dieses T3-Home (PID ",
+  "8feb65d290d57a4b": [
+    "Ein anderer Forge-Code-Server (zum Beispiel `t3 serve` oder einer, der über SSH gestartet wurde) verwendet dieses Forge-Home (PID ",
     ["pid"],
     ", Port ",
     ["port"],
-    "). Wenn eine T3-Code-App auf einem anderen Rechner ihn über SSH gestartet hat, startet diese App ihn neu: Entferne oder trenne dort diese SSH-Umgebung oder beende diese App. Stoppe dann den Server und öffne Forge erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+    "). Wenn eine Forge-Code-App auf einem anderen Rechner ihn über SSH gestartet hat, startet diese App ihn neu: Entferne oder trenne dort diese SSH-Umgebung oder beende diese App. Stoppe dann den Server und öffne Forge erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
   "90ccaf218f2b1927": "Bildschirmaufnahme einrichten",
   "bec9cd92b8557fb9": "Bedienungshilfen einrichten",

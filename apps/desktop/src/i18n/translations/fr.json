@@ -1,6 +1,6 @@
 {
   "fabfc2968da22285": "Échec du démarrage de Forge",
-  "eb7a98801da6a8d7": "Ce home T3 n’est pas disponible",
+  "324fafbc6dc64842": "Ce home Forge n’est pas disponible",
   "0d4569fb5cff90e0": "Recherche d’une version plus récente…",
   "be924a534cb8ecc5": [
     "La version ",
@@ -43,25 +43,25 @@
   "afa6d16b1ff1db7a": "Forge utilisera le backend Windows pour ce lancement et réessaiera WSL au prochain démarrage de l’app.",
   "1d2cdba7f33a334f": "Le backend WSL n’a pas pu démarrer",
   "f5af03bc239ca650": "Retour au backend Windows pour que Forge puisse s’ouvrir. Réactivez le backend WSL depuis Paramètres > Partage et accès une fois la distribution WSL réparée.",
-  "28d20da953df80d7": "Un autre serveur Forge, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `t3 update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `t3 service uninstall` puis, si besoin, réinstallez avec `t3 service install` depuis une CLI à jour. Utilisez `npx t3@latest` si `t3` est absent ou obsolète, et passez `--base-dir` avec le home T3 du service à chaque commande. Rouvrez ensuite Forge. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution.",
-  "4a150c36cdd06660": [
-    "Le service en arrière-plan de Forge utilise ce home T3 (PID ",
+  "bc0f4b7607011b44": "Un autre serveur Forge, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `t3 update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `t3 service uninstall` puis, si besoin, réinstallez avec `t3 service install` depuis une CLI à jour. Utilisez `npx t3@latest` si `t3` est absent ou obsolète, et passez `--base-dir` avec le home Forge du service à chaque commande. Rouvrez ensuite Forge. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution.",
+  "18f43eafe845272d": [
+    "Le service en arrière-plan de Forge utilise ce home Forge (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Arrêtez-le avec `t3 service uninstall` en passant `--base-dir` avec ce home T3, puis rouvrez Forge. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
+    "). Arrêtez-le avec `t3 service uninstall` en passant `--base-dir` avec ce home Forge, puis rouvrez Forge. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "3c78f23adde059e6": [
-    "Le service en arrière-plan de Forge utilise ce home T3 (PID ",
+  "da95054f08e5ed4d": [
+    "Le service en arrière-plan de Forge utilise ce home Forge (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Arrêtez-le avec `t3 service uninstall` en passant `--base-dir` avec ce home T3, puis rouvrez Forge. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
+    "). Arrêtez-le avec `t3 service uninstall` en passant `--base-dir` avec ce home Forge, puis rouvrez Forge. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "55d229431a43ee8b": [
-    "Un autre serveur Forge (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home T3 (PID ",
+  "2bdf0ff43b87a521": [
+    "Un autre serveur Forge (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home Forge (PID ",
     ["pid"],
     ", port ",
     ["port"],
@@ -69,8 +69,8 @@
     ["version"],
     "). Si une app Forge sur une autre machine l’a démarré via SSH, cette app le redémarre : supprimez ou déconnectez-y cet environnement SSH, ou quittez cette app. Arrêtez ensuite le serveur et rouvrez Forge. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "a2115b2c3b03065c": [
-    "Un autre serveur Forge (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home T3 (PID ",
+  "8feb65d290d57a4b": [
+    "Un autre serveur Forge (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home Forge (PID ",
     ["pid"],
     ", port ",
     ["port"],

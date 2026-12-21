@@ -1,6 +1,6 @@
 {
   "fabfc2968da22285": "Forge no pudo iniciarse",
-  "eb7a98801da6a8d7": "Este directorio de T3 no está disponible",
+  "324fafbc6dc64842": "Este directorio de Forge no está disponible",
   "0d4569fb5cff90e0": "Buscando una versión más reciente…",
   "be924a534cb8ecc5": [
     "La versión ",
@@ -43,25 +43,25 @@
   "afa6d16b1ff1db7a": "Forge usará el backend de Windows en este inicio y volverá a intentar WSL la próxima vez que se abra la app.",
   "1d2cdba7f33a334f": "No se pudo iniciar el backend de WSL",
   "f5af03bc239ca650": "Se usa el backend de Windows para que Forge pueda abrirse. Vuelve a activar el backend de WSL en Ajustes > Compartir y acceso cuando la distro de WSL esté arreglada.",
-  "28d20da953df80d7": "Otro servidor de Forge, como el servicio en segundo plano, está usando este directorio de datos, o hay configurado un servicio en segundo plano antiguo para él. Detén ese servidor o prueba `t3 update`. Si el lanzador antiguo no puede actualizarse, ejecuta `t3 service uninstall` y, si quieres, reinstálalo con `t3 service install` desde una CLI actual. Usa `npx t3@latest` si falta `t3` o está desactualizado, y pasa `--base-dir` con el directorio de T3 del servicio a cada comando. Después vuelve a abrir Forge. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución.",
-  "4a150c36cdd06660": [
-    "El servicio en segundo plano de Forge está usando este directorio de T3 (PID ",
+  "bc0f4b7607011b44": "Otro servidor de Forge, como el servicio en segundo plano, está usando este directorio de datos, o hay configurado un servicio en segundo plano antiguo para él. Detén ese servidor o prueba `t3 update`. Si el lanzador antiguo no puede actualizarse, ejecuta `t3 service uninstall` y, si quieres, reinstálalo con `t3 service install` desde una CLI actual. Usa `npx t3@latest` si falta `t3` o está desactualizado, y pasa `--base-dir` con el directorio de Forge del servicio a cada comando. Después vuelve a abrir Forge. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución.",
+  "18f43eafe845272d": [
+    "El servicio en segundo plano de Forge está usando este directorio de Forge (PID ",
     ["pid"],
     ", puerto ",
     ["port"],
     ", versión ",
     ["version"],
-    "). Detenlo con `t3 service uninstall`, pasando `--base-dir` con este directorio de T3, y vuelve a abrir Forge. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
+    "). Detenlo con `t3 service uninstall`, pasando `--base-dir` con este directorio de Forge, y vuelve a abrir Forge. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
   ],
-  "3c78f23adde059e6": [
-    "El servicio en segundo plano de Forge está usando este directorio de T3 (PID ",
+  "da95054f08e5ed4d": [
+    "El servicio en segundo plano de Forge está usando este directorio de Forge (PID ",
     ["pid"],
     ", puerto ",
     ["port"],
-    "). Detenlo con `t3 service uninstall`, pasando `--base-dir` con este directorio de T3, y vuelve a abrir Forge. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
+    "). Detenlo con `t3 service uninstall`, pasando `--base-dir` con este directorio de Forge, y vuelve a abrir Forge. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
   ],
-  "55d229431a43ee8b": [
-    "Otro servidor de Forge (por ejemplo, `t3 serve` o uno iniciado por SSH) está usando este directorio de T3 (PID ",
+  "2bdf0ff43b87a521": [
+    "Otro servidor de Forge (por ejemplo, `t3 serve` o uno iniciado por SSH) está usando este directorio de Forge (PID ",
     ["pid"],
     ", puerto ",
     ["port"],
@@ -69,8 +69,8 @@
     ["version"],
     "). Si lo inició por SSH una app de Forge en otra máquina, esa app lo reinicia: quita o desconecta allí ese entorno SSH, o cierra esa app. Después detén el servidor y vuelve a abrir Forge. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
   ],
-  "a2115b2c3b03065c": [
-    "Otro servidor de Forge (por ejemplo, `t3 serve` o uno iniciado por SSH) está usando este directorio de T3 (PID ",
+  "8feb65d290d57a4b": [
+    "Otro servidor de Forge (por ejemplo, `t3 serve` o uno iniciado por SSH) está usando este directorio de Forge (PID ",
     ["pid"],
     ", puerto ",
     ["port"],

@@ -1,6 +1,6 @@
 {
   "fabfc2968da22285": "Forge를 시작하지 못했습니다",
-  "eb7a98801da6a8d7": "이 T3 홈을 사용할 수 없습니다",
+  "324fafbc6dc64842": "이 Forge 홈을 사용할 수 없습니다",
   "0d4569fb5cff90e0": "새 버전을 확인하는 중…",
   "be924a534cb8ecc5": [
     "버전 ",
@@ -41,25 +41,25 @@
   "afa6d16b1ff1db7a": "이번 실행에서는 Forge가 Windows 백엔드를 사용하고, 다음에 앱을 시작할 때 WSL을 다시 시도합니다.",
   "1d2cdba7f33a334f": "WSL 백엔드를 시작할 수 없습니다",
   "f5af03bc239ca650": "Forge를 열 수 있도록 Windows 백엔드로 전환합니다. WSL 배포판을 고친 후 설정 > 공유 및 액세스에서 WSL 백엔드를 다시 켜세요.",
-  "28d20da953df80d7": "백그라운드 서비스 같은 다른 Forge 서버가 이 데이터 디렉터리를 사용 중이거나, 이 디렉터리에 이전 백그라운드 서비스가 설정되어 있습니다. 해당 서버를 중지하거나 `t3 update`를 실행해 보세요. 이전 실행기를 업데이트할 수 없으면 `t3 service uninstall`을 실행하고, 필요하면 최신 CLI에서 `t3 service install`로 다시 설치하세요. `t3`이 없거나 오래되었으면 `npx t3@latest`를 사용하고, 각 명령에 서비스의 T3 홈과 함께 `--base-dir`을 전달하세요. 그런 다음 Forge를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다.",
-  "4a150c36cdd06660": [
-    "Forge 백그라운드 서비스가 이 T3 홈을 사용 중입니다(PID ",
+  "bc0f4b7607011b44": "백그라운드 서비스 같은 다른 Forge 서버가 이 데이터 디렉터리를 사용 중이거나, 이 디렉터리에 이전 백그라운드 서비스가 설정되어 있습니다. 해당 서버를 중지하거나 `t3 update`를 실행해 보세요. 이전 실행기를 업데이트할 수 없으면 `t3 service uninstall`을 실행하고, 필요하면 최신 CLI에서 `t3 service install`로 다시 설치하세요. `t3`이 없거나 오래되었으면 `npx t3@latest`를 사용하고, 각 명령에 서비스의 Forge 홈과 함께 `--base-dir`을 전달하세요. 그런 다음 Forge를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다.",
+  "18f43eafe845272d": [
+    "Forge 백그라운드 서비스가 이 Forge 홈을 사용 중입니다(PID ",
     ["pid"],
     ", 포트 ",
     ["port"],
     ", 버전 ",
     ["version"],
-    "). 이 T3 홈과 함께 `--base-dir`을 전달해 `t3 service uninstall`로 중지한 후 Forge를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
+    "). 이 Forge 홈과 함께 `--base-dir`을 전달해 `t3 service uninstall`로 중지한 후 Forge를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
   ],
-  "3c78f23adde059e6": [
-    "Forge 백그라운드 서비스가 이 T3 홈을 사용 중입니다(PID ",
+  "da95054f08e5ed4d": [
+    "Forge 백그라운드 서비스가 이 Forge 홈을 사용 중입니다(PID ",
     ["pid"],
     ", 포트 ",
     ["port"],
-    "). 이 T3 홈과 함께 `--base-dir`을 전달해 `t3 service uninstall`로 중지한 후 Forge를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
+    "). 이 Forge 홈과 함께 `--base-dir`을 전달해 `t3 service uninstall`로 중지한 후 Forge를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
   ],
-  "55d229431a43ee8b": [
-    "다른 Forge 서버(예: `t3 serve` 또는 SSH로 시작한 서버)가 이 T3 홈을 사용 중입니다(PID ",
+  "2bdf0ff43b87a521": [
+    "다른 Forge 서버(예: `t3 serve` 또는 SSH로 시작한 서버)가 이 Forge 홈을 사용 중입니다(PID ",
     ["pid"],
     ", 포트 ",
     ["port"],
@@ -67,8 +67,8 @@
     ["version"],
     "). 다른 머신의 Forge 앱이 SSH로 시작했다면 그 앱이 서버를 다시 시작합니다. 그 앱에서 해당 SSH 환경을 제거하거나 연결을 끊거나, 앱을 종료하세요. 그런 다음 서버를 중지하고 Forge를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
   ],
-  "a2115b2c3b03065c": [
-    "다른 Forge 서버(예: `t3 serve` 또는 SSH로 시작한 서버)가 이 T3 홈을 사용 중입니다(PID ",
+  "8feb65d290d57a4b": [
+    "다른 Forge 서버(예: `t3 serve` 또는 SSH로 시작한 서버)가 이 Forge 홈을 사용 중입니다(PID ",
     ["pid"],
     ", 포트 ",
     ["port"],

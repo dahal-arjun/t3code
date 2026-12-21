@@ -1,6 +1,6 @@
 {
   "fabfc2968da22285": "Forge kunde inte starta",
-  "eb7a98801da6a8d7": "Den här T3-hemkatalogen är inte tillgänglig",
+  "324fafbc6dc64842": "Den här Forge-hemkatalogen är inte tillgänglig",
   "0d4569fb5cff90e0": "Söker efter en nyare version…",
   "be924a534cb8ecc5": [
     "Version ",
@@ -39,25 +39,25 @@
   "afa6d16b1ff1db7a": "Forge använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
   "1d2cdba7f33a334f": "WSL-backend kunde inte starta",
   "f5af03bc239ca650": "Faller tillbaka på Windows-backend så att Forge kan öppnas. Aktivera WSL-backend igen i Inställningar > Delning och åtkomst när WSL-distributionen är åtgärdad.",
-  "28d20da953df80d7": "En annan Forge-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `--base-dir` med tjänstens T3-hemkatalog till varje kommando. Öppna sedan Forge igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs.",
-  "4a150c36cdd06660": [
-    "Forges bakgrundstjänst använder den här T3-hemkatalogen (PID ",
+  "bc0f4b7607011b44": "En annan Forge-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `--base-dir` med tjänstens Forge-hemkatalog till varje kommando. Öppna sedan Forge igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs.",
+  "18f43eafe845272d": [
+    "Forges bakgrundstjänst använder den här Forge-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Stoppa den med `t3 service uninstall`, med `--base-dir` satt till den här T3-hemkatalogen, och öppna Forge igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+    "). Stoppa den med `t3 service uninstall`, med `--base-dir` satt till den här Forge-hemkatalogen, och öppna Forge igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
-  "3c78f23adde059e6": [
-    "Forges bakgrundstjänst använder den här T3-hemkatalogen (PID ",
+  "da95054f08e5ed4d": [
+    "Forges bakgrundstjänst använder den här Forge-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stoppa den med `t3 service uninstall`, med `--base-dir` satt till den här T3-hemkatalogen, och öppna Forge igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+    "). Stoppa den med `t3 service uninstall`, med `--base-dir` satt till den här Forge-hemkatalogen, och öppna Forge igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
-  "55d229431a43ee8b": [
-    "En annan Forge-server (till exempel `t3 serve` eller en som startats över SSH) använder den här T3-hemkatalogen (PID ",
+  "2bdf0ff43b87a521": [
+    "En annan Forge-server (till exempel `t3 serve` eller en som startats över SSH) använder den här Forge-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
@@ -65,8 +65,8 @@
     ["version"],
     "). Om en Forge-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna Forge igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
-  "a2115b2c3b03065c": [
-    "En annan Forge-server (till exempel `t3 serve` eller en som startats över SSH) använder den här T3-hemkatalogen (PID ",
+  "8feb65d290d57a4b": [
+    "En annan Forge-server (till exempel `t3 serve` eller en som startats över SSH) använder den här Forge-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],

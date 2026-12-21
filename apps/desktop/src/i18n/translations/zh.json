@@ -1,6 +1,6 @@
 {
   "fabfc2968da22285": "Forge 启动失败",
-  "eb7a98801da6a8d7": "此 T3 主目录不可用",
+  "324fafbc6dc64842": "此 Forge 主目录不可用",
   "0d4569fb5cff90e0": "正在检查新版本…",
   "be924a534cb8ecc5": ["版本 ", ["version"], " 可用。它可能包含修复。"],
   "72dea87608e4858d": ["更新到 ", ["version"]],
@@ -26,25 +26,25 @@
   "afa6d16b1ff1db7a": "本次启动 Forge 将使用 Windows 后端，并在下次启动应用时重试 WSL。",
   "1d2cdba7f33a334f": "WSL 后端无法启动",
   "f5af03bc239ca650": "正在回退到 Windows 后端，以便打开 Forge。修复 WSL 发行版后，请在“设置 > 共享与访问”中重新启用 WSL 后端。",
-  "28d20da953df80d7": "另一个 Forge 服务器（例如后台服务）正在使用此数据目录，或此目录已配置旧版后台服务。请停止该服务器，或尝试 `t3 update`。如果旧版启动器无法更新，请运行 `t3 service uninstall`，并可使用当前 CLI 运行 `t3 service install` 重新安装。如果 `t3` 缺失或过旧，请使用 `npx t3@latest`，并在每条命令中通过 `--base-dir` 指定该服务的 T3 主目录。然后重新打开 Forge。你也可以设置单独的 T3CODE_HOME，并与正在运行的服务器配对。",
-  "4a150c36cdd06660": [
-    "Forge 后台服务正在使用此 T3 主目录（PID ",
+  "bc0f4b7607011b44": "另一个 Forge 服务器（例如后台服务）正在使用此数据目录，或此目录已配置旧版后台服务。请停止该服务器，或尝试 `t3 update`。如果旧版启动器无法更新，请运行 `t3 service uninstall`，并可使用当前 CLI 运行 `t3 service install` 重新安装。如果 `t3` 缺失或过旧，请使用 `npx t3@latest`，并在每条命令中通过 `--base-dir` 指定该服务的 Forge 主目录。然后重新打开 Forge。你也可以设置单独的 T3CODE_HOME，并与正在运行的服务器配对。",
+  "18f43eafe845272d": [
+    "Forge 后台服务正在使用此 Forge 主目录（PID ",
     ["pid"],
     "，端口 ",
     ["port"],
     "，版本 ",
     ["version"],
-    "）。请使用 `t3 service uninstall` 停止它，并通过 `--base-dir` 传入此 T3 主目录，然后重新打开 Forge。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"
+    "）。请使用 `t3 service uninstall` 停止它，并通过 `--base-dir` 传入此 Forge 主目录，然后重新打开 Forge。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"
   ],
-  "3c78f23adde059e6": [
-    "Forge 后台服务正在使用此 T3 主目录（PID ",
+  "da95054f08e5ed4d": [
+    "Forge 后台服务正在使用此 Forge 主目录（PID ",
     ["pid"],
     "，端口 ",
     ["port"],
-    "）。请使用 `t3 service uninstall` 停止它，并通过 `--base-dir` 传入此 T3 主目录，然后重新打开 Forge。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"
+    "）。请使用 `t3 service uninstall` 停止它，并通过 `--base-dir` 传入此 Forge 主目录，然后重新打开 Forge。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"
   ],
-  "55d229431a43ee8b": [
-    "另一个 Forge 服务器（例如 `t3 serve`，或通过 SSH 启动的服务器）正在使用此 T3 主目录（PID ",
+  "2bdf0ff43b87a521": [
+    "另一个 Forge 服务器（例如 `t3 serve`，或通过 SSH 启动的服务器）正在使用此 Forge 主目录（PID ",
     ["pid"],
     "，端口 ",
     ["port"],
@@ -52,8 +52,8 @@
     ["version"],
     "）。如果是另一台机器上的 Forge 应用通过 SSH 启动了它，该应用会重新启动它：请在那里移除或断开该 SSH 环境，或退出该应用。然后停止该服务器，并重新打开 Forge。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"
   ],
-  "a2115b2c3b03065c": [
-    "另一个 Forge 服务器（例如 `t3 serve`，或通过 SSH 启动的服务器）正在使用此 T3 主目录（PID ",
+  "8feb65d290d57a4b": [
+    "另一个 Forge 服务器（例如 `t3 serve`，或通过 SSH 启动的服务器）正在使用此 Forge 主目录（PID ",
     ["pid"],
     "，端口 ",
     ["port"],

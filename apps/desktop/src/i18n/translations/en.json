@@ -1,6 +1,6 @@
 {
   "fabfc2968da22285": "Forge failed to start",
-  "eb7a98801da6a8d7": "This T3 home is unavailable",
+  "324fafbc6dc64842": "This Forge home is unavailable",
   "0d4569fb5cff90e0": "Checking for a newer version…",
   "be924a534cb8ecc5": ["Version ", ["version"], " is available. It can contain a fix."],
   "72dea87608e4858d": ["Update to ", ["version"]],
@@ -35,25 +35,25 @@
   "afa6d16b1ff1db7a": "Forge will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
   "f5af03bc239ca650": "Falling back to the Windows backend so Forge can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
-  "28d20da953df80d7": "Another Forge server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen Forge. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "4a150c36cdd06660": [
-    "The Forge background service is using this T3 home (PID ",
+  "bc0f4b7607011b44": "Another Forge server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's Forge home to each command. Then reopen Forge. You can also set a separate T3CODE_HOME and pair with the running server.",
+  "18f43eafe845272d": [
+    "The Forge background service is using this Forge home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen Forge. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this Forge home, and reopen Forge. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "3c78f23adde059e6": [
-    "The Forge background service is using this T3 home (PID ",
+  "da95054f08e5ed4d": [
+    "The Forge background service is using this Forge home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen Forge. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this Forge home, and reopen Forge. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "55d229431a43ee8b": [
-    "Another Forge server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
+  "2bdf0ff43b87a521": [
+    "Another Forge server (for example `t3 serve`, or one started over SSH) is using this Forge home (PID ",
     ["pid"],
     ", port ",
     ["port"],
@@ -61,8 +61,8 @@
     ["version"],
     "). If a Forge app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Forge. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "a2115b2c3b03065c": [
-    "Another Forge server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
+  "8feb65d290d57a4b": [
+    "Another Forge server (for example `t3 serve`, or one started over SSH) is using this Forge home (PID ",
     ["pid"],
     ", port ",
     ["port"],
