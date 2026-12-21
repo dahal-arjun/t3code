@@ -425,8 +425,11 @@ async function runInvocation(
 
 /** The gateway re-validates assistant tool calls, so clamp values it bounds. */
 export function normalizeToolArguments(name: string, args: unknown): unknown {
-  if (args === null || typeof args !== "object" || Array.isArray(args)) return args;
-  const values = { ...(args as Record<string, unknown>) };
+  // Every argument set is replayed to the gateway, which rejects non-objects and explicit nulls.
+  if (args === null || typeof args !== "object" || Array.isArray(args)) return {};
+  const values = Object.fromEntries(
+    Object.entries(args as Record<string, unknown>).filter(([, value]) => value !== null),
+  );
   const clamp = (value: unknown, min: number, max: number) => {
     const number = typeof value === "number" ? value : Number.NaN;
     return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.trunc(number))) : value;
@@ -441,6 +444,13 @@ export function normalizeToolArguments(name: string, args: unknown): unknown {
   } else if (name === "read_file") {
     if ("startLine" in values) values.startLine = clamp(values.startLine, 1, 1_000_000);
     if ("endLine" in values) values.endLine = clamp(values.endLine, 1, 1_000_000);
+    if (
+      typeof values.startLine === "number" &&
+      typeof values.endLine === "number" &&
+      values.endLine < values.startLine
+    ) {
+      delete values.endLine;
+    }
   } else if (name === "run_command") {
     if ("timeoutSeconds" in values) {
       values.timeoutSeconds = clamp(values.timeoutSeconds, 1, 120);

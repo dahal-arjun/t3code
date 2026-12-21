@@ -3,6 +3,8 @@
 // that session.ts and tools.ts call into.
 
 import { randomUUID } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 
 import {
   ErrorCodes,
@@ -120,6 +122,14 @@ export class ForgeAcpAgent {
         case "session/new":
           await this.handleSessionNew(params, id);
           return;
+        case "session/load":
+          if (typeof params.sessionId !== "string" || params.sessionId === "") {
+            this.replyError(id, ErrorCodes.invalidParams, "session/load requires a sessionId");
+            return;
+          }
+          // History is not kept across adapter restarts; reopen the id so the thread can continue.
+          await this.handleSessionNew(params, id, params.sessionId);
+          return;
         case "session/prompt":
           await this.handlePrompt(params, id);
           return;
@@ -150,7 +160,7 @@ export class ForgeAcpAgent {
     this.reply(id, {
       protocolVersion: 1,
       agentCapabilities: {
-        loadSession: false,
+        loadSession: true,
         mcpCapabilities: { http: true, sse: false },
       },
       authMethods: this.tokenSource.describeAuthMethods().map((method) => ({
@@ -187,7 +197,7 @@ export class ForgeAcpAgent {
     }
   }
 
-  private async handleSessionNew(params: Json, id: JsonRpcId): Promise<void> {
+  private async handleSessionNew(params: Json, id: JsonRpcId, loadedId?: string): Promise<void> {
     const cwd = params.cwd;
     if (typeof cwd !== "string" || cwd === "") {
       this.replyError(id, ErrorCodes.invalidParams, "session/new requires cwd");
@@ -234,7 +244,7 @@ export class ForgeAcpAgent {
           )
         : McpToolset.empty();
     const session: Session = {
-      id: randomUUID(),
+      id: loadedId ?? randomUUID(),
       cwd,
       // Commands are gated per call by the organization policy (see authorizeTool).
       canRunCommands: true,
@@ -276,10 +286,12 @@ export class ForgeAcpAgent {
     };
     this.sessions.set(session.id, session);
 
-    this.reply(id, {
-      sessionId: session.id,
-      configOptions: this.configOptionsFor(session),
-    });
+    this.reply(
+      id,
+      loadedId === undefined
+        ? { sessionId: session.id, configOptions: this.configOptionsFor(session) }
+        : { configOptions: this.configOptionsFor(session) },
+    );
   }
 
   /** The advertised config option set with the session's current values. */
@@ -463,13 +475,27 @@ export class ForgeAcpAgent {
           path: absolutePath,
           ...(line !== undefined ? { line } : {}),
           ...(limit !== undefined ? { limit } : {}),
-        }).then((response) => response.content),
+        })
+          .then((response) => response.content)
+          .catch(async (error: unknown) => {
+            if (!isMethodNotFound(error)) throw error;
+            const text = await readFile(absolutePath, "utf8");
+            if (line === undefined) return text;
+            const lines = text.split("\n").slice(line - 1);
+            return (limit === undefined ? lines : lines.slice(0, limit)).join("\n");
+          }),
       writeTextFile: (sessionId, absolutePath, content) =>
         this.requestToClient<Record<string, never>>("fs/write_text_file", {
           sessionId,
           path: absolutePath,
           content,
-        }).then(() => undefined),
+        })
+          .then(() => undefined)
+          .catch(async (error: unknown) => {
+            if (!isMethodNotFound(error)) throw error;
+            await mkdir(path.dirname(absolutePath), { recursive: true });
+            await writeFile(absolutePath, content, "utf8");
+          }),
       runInTerminal: async (sessionId, command, cwd, _timeoutSeconds) => {
         if (!this.terminalSupported()) return undefined;
         try {
@@ -580,4 +606,9 @@ function tighter(gatewayLimit: number, policyLimit: number | null): number {
 function effortChoicesFor(session: Session) {
   const model = session.catalogModels?.find((candidate) => candidate.id === session.modelId);
   return reasoningEffortChoices(model?.reasoningEfforts, model?.defaultReasoningEffort);
+}
+
+// T3's ACP client implements no fs/* methods; the adapter shares the host, so it uses the disk directly.
+function isMethodNotFound(error: unknown): boolean {
+  return error instanceof AcpError && error.code === ErrorCodes.methodNotFound;
 }

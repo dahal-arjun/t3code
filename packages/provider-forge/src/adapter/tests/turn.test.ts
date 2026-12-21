@@ -82,6 +82,13 @@ describe("normalizeToolArguments", () => {
     expect(
       normalizeToolArguments("run_command", { command: "npm test", timeoutSeconds: 999 }),
     ).toEqual({ command: "npm test", timeoutSeconds: 120 });
+    expect(
+      normalizeToolArguments("read_file", { path: "a.ts", startLine: null, endLine: null }),
+    ).toEqual({ path: "a.ts" });
+    expect(
+      normalizeToolArguments("read_file", { path: "a.ts", startLine: 9, endLine: 3 }),
+    ).toEqual({ path: "a.ts", startLine: 9 });
+    expect(normalizeToolArguments("git_status", "not json")).toEqual({});
   });
 });
 

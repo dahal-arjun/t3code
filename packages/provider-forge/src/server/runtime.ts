@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 import { ProviderDriverKind } from "@t3tools/contracts";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
@@ -14,15 +15,15 @@ export const FORGE_PROVIDER = ProviderDriverKind.make("forge");
 
 const require = createRequire(import.meta.url);
 
-/**
- * Resolve `<pkg>/dist-adapter/index.js` through the package.json export so the
- * driver works when bundled into the server (dev). WP9 moves the entry into
- * the desktop bundle and resolves it asar-safely.
- */
+// Dev runs the adapter from the workspace package; packaged builds ship it bundled beside the server chunks.
 export function resolveForgeAdapterEntry(): string {
-  const packageJsonPath = require.resolve("@t3tools/provider-forge/package.json");
-  const packageDir = packageJsonPath.slice(0, packageJsonPath.length - "/package.json".length);
-  return `${packageDir}/dist-adapter/adapter/index.js`;
+  try {
+    const packageJsonPath = require.resolve("@t3tools/provider-forge/package.json");
+    const packageDir = packageJsonPath.slice(0, packageJsonPath.length - "/package.json".length);
+    return `${packageDir}/dist-adapter/adapter/index.js`;
+  } catch {
+    return fileURLToPath(new URL("./forge-adapter.mjs", import.meta.url));
+  }
 }
 
 export function forgeAdapterMissingMessage(entry: string): string {
@@ -54,7 +55,11 @@ export const makeForgeAcpRuntime = Effect.fn("ForgeProvider.makeForgeAcpRuntime"
         command: process.execPath,
         args: [resolveForgeAdapterEntry()],
         cwd: input.cwd,
-        ...(environment === undefined ? {} : { env: environment }),
+        // Inside Electron, execPath is the app binary; it must run as plain Node.
+        env: {
+          ...(environment ?? process.env),
+          ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {}),
+        },
       },
     }),
   );
