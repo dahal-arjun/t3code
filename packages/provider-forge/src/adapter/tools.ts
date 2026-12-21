@@ -77,13 +77,15 @@ export function sha256Hex(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
-function truncate(text: string, limitBytes: number): { text: string; truncated: boolean } {
+export function truncate(text: string, limitBytes: number): { text: string; truncated: boolean } {
   const bytes = Buffer.from(text, "utf8");
   if (bytes.length <= limitBytes) return { text, truncated: false };
-  return {
-    text: `${bytes.subarray(0, limitBytes).toString("utf8")}\n[truncated]`,
-    truncated: true,
-  };
+  // The gateway rejects results over the limit, so the marker must fit inside it, and a cut
+  // mid-character would decode to a 3-byte replacement character.
+  const marker = "\n[truncated]";
+  let end = Math.max(0, limitBytes - Buffer.byteLength(marker));
+  while (end > 0 && (bytes[end]! & 0xc0) === 0x80) end -= 1;
+  return { text: `${bytes.subarray(0, end).toString("utf8")}${marker}`, truncated: true };
 }
 
 // --- Individual tools ---

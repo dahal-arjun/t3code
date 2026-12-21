@@ -15,7 +15,7 @@ export function productDisplayName(stage: ProductStageLabel): string {
   return `${PRODUCT_NAME} (${stage})`;
 }
 
-export const DESKTOP_APP_ID = "com.forge.desktop";
+export const DESKTOP_APP_ID = "com.forge.ancodalabs";
 
 export function developmentDesktopAppId(checkoutSuffix: string): string {
   return `${DESKTOP_APP_ID}.dev.${checkoutSuffix || "local"}`;

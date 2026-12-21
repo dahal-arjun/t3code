@@ -48,3 +48,15 @@ describe("recordExchange", () => {
     expect(recordExchange([], "q", " ")).toEqual([]);
   });
 });
+
+describe("truncate", () => {
+  it("keeps the marker and multi-byte text inside the byte limit", async () => {
+    const { truncate } = await import("../tools.js");
+    for (const text of ["a".repeat(100), "é".repeat(100), "😀".repeat(100)]) {
+      const result = truncate(text, 64);
+      expect(result.truncated).toBe(true);
+      expect(Buffer.byteLength(result.text)).toBeLessThanOrEqual(64);
+      expect(result.text).not.toContain("\uFFFD");
+    }
+  });
+});
